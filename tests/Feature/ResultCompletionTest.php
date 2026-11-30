@@ -118,7 +118,7 @@ class ResultCompletionTest extends TestCase
                 return true;
             });
         $this->get($url.'&class_id='.$eight->id)->assertOk()->assertDontSee('Missing Teacher')
-            ->assertViewHas('report', fn ($report) => $report['overall']['percentage'] === 40.0);
+            ->assertViewHas('report', fn ($report) => $report['overall']['percentage'] === 100.0);
         $this->get(route('principal.results.completion', ['session' => '2026-2027', 'exam_type' => 'class_test']))
             ->assertOk()->assertViewHas('needsTestContext', true)->assertViewHas('report', null);
         $this->get(route('principal.results.completion', ['session' => '2026-2027', 'exam_type' => 'class_test', 'topic' => 'Fractions', 'exam_date' => '2026-11-28']))
@@ -129,6 +129,35 @@ class ResultCompletionTest extends TestCase
         $teacherUser = $teacherA->user;
         $teacherUser->assignRole('Teacher');
         $this->actingAs($teacherUser)->get($url)->assertForbidden();
+    }
+
+    public function test_optional_subjects_are_excluded_by_default_and_can_be_selected_individually(): void
+    {
+        $principal = User::factory()->create();
+        Role::findOrCreate('Principal', 'web')->givePermissionTo(Permission::findOrCreate('generate_results', 'web'));
+        $principal->assignRole('Principal');
+        $teacher = Teacher::create(['teacher_id' => 'OPTION-T', 'user_id' => User::factory()->create(['name' => 'Optional Teacher'])->id]);
+        $class = SchoolClass::create(['name' => '7', 'status' => 'active']);
+        Student::create(['student_id' => 'OPTION-S', 'name' => 'Pupil', 'class_id' => $class->id, 'status' => 'active']);
+        $subjects = collect(['Math', 'Circle Time', 'P.E.', 'Physical Education'])->map(function ($name, $index) use ($teacher, $class) {
+            $subject = Subject::create(['name' => $name, 'code' => 'OPTION-'.$index]);
+            TeacherAssignment::create(['teacher_id' => $teacher->id, 'class_id' => $class->id, 'subject_id' => $subject->id, 'session' => '2026-2027']);
+            return $subject;
+        });
+        $url = route('principal.results.completion', ['session' => '2026-2027']);
+        $this->actingAs($principal)->get($url)->assertOk()->assertSee('Result completion: 0 entered and 1 missing', false)
+            ->assertViewHas('report', function ($report) {
+                $this->assertSame(1, $report['overall']['expected']);
+                $this->assertSame(['Math'], $report['rows']->pluck('subject')->all());
+                return true;
+            });
+        foreach ([1, 2, 3] as $index) {
+            $this->get($url.'&optional_subject_ids[]='.$subjects[$index]->id)->assertOk()
+                ->assertViewHas('report', fn ($report) => $report['overall']['expected'] === 2 && $report['rows']->count() === 2);
+        }
+        $this->get($url.'&optional_subject_ids[]=999999')->assertSessionHasErrors('optional_subject_ids.0');
+        $this->get($url.'&class_id='.$class->id.'&entry_status=complete')->assertOk()->assertSee('No teacher / subject assignments match this selection.')
+            ->assertViewHas('report', fn ($report) => $report['overall']['expected'] === 1);
     }
 
     public function test_senior_subject_enrolment_limits_expected_entries_and_bimonthlies_are_scoped(): void

@@ -6,7 +6,7 @@
     <div class="py-8 max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
         <div class="bg-white shadow-sm sm:rounded-lg p-6">
             <h3 class="text-lg font-medium text-gray-900">{{ $editingClass ? 'Edit Class' : 'Add Class' }}</h3>
-            <p class="mt-1 text-sm text-gray-600">Create classes and update their names and sections.</p>
+            <p class="mt-1 text-sm text-gray-600">Add or edit classes. Empty classes can be deleted; classes with linked records are protected.</p>
             @if (session('status'))
                 <p role="status" class="mt-4 text-green-700">{{ session('status') }}</p>
             @endif
@@ -41,7 +41,7 @@
         <div class="bg-white shadow-sm sm:rounded-lg p-6">
             <h3 class="text-lg font-medium text-gray-900">Class List</h3>
             <div class="mt-4 overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200">
+                <table class="mobile-records min-w-full divide-y divide-gray-200">
                     <thead class="bg-gray-50">
                         <tr>
                             <th class="px-4 py-3 text-left">Class Name</th>
@@ -52,9 +52,15 @@
                     <tbody class="divide-y divide-gray-200">
                         @forelse ($classes as $classRoom)
                             <tr>
-                                <td class="px-4 py-3">{{ $classRoom->name }}</td>
-                                <td class="px-4 py-3">{{ $classRoom->section ?? '—' }}</td>
-                                <td class="px-4 py-3"><a class="text-indigo-600 underline" href="{{ route('admin.classes.index', ['edit' => $classRoom->id, 'page' => $classes->currentPage()]) }}">Edit<span class="sr-only"> {{ $classRoom->name }} {{ $classRoom->section }}</span></a></td>
+                                <td data-label="Class Name" class="px-4 py-3">{{ $classRoom->name }}</td>
+                                <td data-label="Section" class="px-4 py-3">{{ $classRoom->section ?? '—' }}</td>
+                                <td data-label="Actions" class="px-4 py-3"><a class="text-indigo-600 underline" href="{{ route('admin.classes.index', ['edit' => $classRoom->id, 'page' => $classes->currentPage()]) }}">Edit<span class="sr-only"> {{ $classRoom->name }} {{ $classRoom->section }}</span></a>
+                                    <form method="POST" action="{{ route('admin.classes.destroy', $classRoom) }}" class="inline-block" onsubmit="return confirm('Delete this class? Classes with linked records cannot be deleted.');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="ml-3 min-h-11 px-3 py-2 font-medium text-red-700 underline">Delete<span class="sr-only"> {{ $classRoom->name }} {{ $classRoom->section }}</span></button>
+                                    </form>
+                                </td>
                             </tr>
                         @empty
                             <tr><td colspan="3" class="px-4 py-3 text-gray-500">No classes yet.</td></tr>

@@ -162,6 +162,7 @@ Route::middleware(['auth', 'force-password-change'])->group(function () {
         Route::get('/', [ClassManagementController::class, 'adminIndex'])->name('index');
         Route::post('/', [ClassManagementController::class, 'store'])->name('store');
         Route::put('/{schoolClass}', [ClassManagementController::class, 'update'])->name('update');
+        Route::delete('/{schoolClass}', [ClassManagementController::class, 'destroy'])->name('destroy');
     });
 
     Route::get('/daily-diary/{dailyDiary}/attachment', DailyDiaryAttachmentController::class)

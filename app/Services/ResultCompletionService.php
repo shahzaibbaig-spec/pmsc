@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\{Exam, Mark, SchoolClass, Student, StudentSubject, StudentSubjectAssignment, TeacherAssignment};
+use App\Models\{Exam, Mark, SchoolClass, Student, StudentSubject, StudentSubjectAssignment, TeacherAssignment, Subject};
 use Illuminate\Support\Facades\Schema;
 
 class ResultCompletionService
@@ -13,11 +13,23 @@ class ResultCompletionService
         private readonly ClassAssessmentModeService $grades,
     ) {}
 
+    /** Subjects omitted from completion unless explicitly selected for this report. */
+    public function optionalSubjects(): \Illuminate\Support\Collection
+    {
+        return Subject::orderBy('name')->get(['id', 'name', 'code'])->filter(function (Subject $subject): bool {
+            $normalize = fn ($value) => preg_replace('/[^a-z0-9]/', '', mb_strtolower((string) $value));
+            return in_array($normalize($subject->name), ['circletime', 'pe', 'physicaleducation', 'physicaled'], true)
+                || in_array($normalize($subject->code), ['pe', 'circletime'], true);
+        })->values();
+    }
+
     public function report(array $filters): array
     {
         $session = $filters['session'];
+        $excludedIds = $this->optionalSubjects()->pluck('id')->diff($filters['optional_subject_ids'] ?? []);
         $assignments = TeacherAssignment::with(['classRoom', 'subject', 'teacher.user'])->where('session', $session)
-            ->whereNotNull('subject_id')->get()->unique(fn ($item) => $item->teacher_id.':'.$item->class_id.':'.$item->subject_id);
+            ->when(! empty($filters['class_id']), fn ($query) => $query->where('class_id', $filters['class_id']))
+            ->whereNotIn('subject_id', $excludedIds)->whereNotNull('subject_id')->where('is_class_teacher', false)->get()->unique(fn ($item) => $item->teacher_id.':'.$item->class_id.':'.$item->subject_id);
         $students = Student::where('status', 'active')->whereIn('class_id', $assignments->pluck('class_id'))->get(['id', 'class_id']);
         $rosters = $students->groupBy('class_id');
         $matrix = Schema::hasTable('student_subject_assignments')
@@ -74,7 +86,7 @@ class ResultCompletionService
                 'latest' => $latest,
             ];
         })->sortBy(fn ($row) => $row['class'].' '.$row['subject'].' '.$row['teacher'])->values();
-        $classes = SchoolClass::orderBy('name')->orderBy('section')->get()->map(function ($class) use ($rows) {
+        $classes = SchoolClass::when(! empty($filters['class_id']), fn ($query) => $query->whereKey($filters['class_id']))->orderBy('name')->orderBy('section')->get()->map(function ($class) use ($rows) {
             $items = $rows->where('class_id', $class->id);
             $expected = $items->sum('expected');
             $entered = $items->sum('entered');

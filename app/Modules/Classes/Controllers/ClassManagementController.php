@@ -140,6 +140,42 @@ class ClassManagementController extends Controller
         return response()->json(['message' => 'Class updated successfully.']);
     }
 
+    public function destroy(Request $request, SchoolClass $schoolClass): RedirectResponse
+    {
+        abort_unless($request->user()?->hasRole('Admin'), 403);
+        try {
+            DB::transaction(function () use ($schoolClass): void {
+                SchoolClass::whereKey($schoolClass->id)->lockForUpdate()->firstOrFail();
+                // Check stored records, including soft-deleted history, before any cascading delete.
+                foreach (\Illuminate\Support\Facades\Schema::getTables() as $table) {
+                    $name = $table['name'];
+                    if (in_array($name, ['school_classes', 'class_subject'], true)) {
+                        continue;
+                    }
+                    $columns = array_intersect(\Illuminate\Support\Facades\Schema::getColumnListing($name),
+                        ['class_id', 'school_class_id', 'from_class_id', 'to_class_id', 'promoted_to_class_id']);
+                    foreach (\Illuminate\Support\Facades\Schema::getForeignKeys($name) as $key) {
+                        if ($key['foreign_table'] === 'school_classes') {
+                            $columns = array_merge($columns, $key['columns']);
+                        }
+                    }
+                    foreach (array_unique($columns) as $column) {
+                        if (DB::table($name)->where($column, $schoolClass->id)->exists()) {
+                            throw ValidationException::withMessages(['class' => 'This class has linked student, assignment or academic records and cannot be deleted. Move or remove the linked records first.']);
+                        }
+                    }
+                }
+                if (\Illuminate\Support\Facades\Schema::hasTable('class_subject')) {
+                    DB::table('class_subject')->where('class_id', $schoolClass->id)->delete();
+                }
+                $schoolClass->delete();
+            });
+        } catch (\Illuminate\Database\QueryException $exception) {
+            return back()->withErrors(['class' => 'This class has linked records and could not be deleted.']);
+        }
+        return redirect()->route('admin.classes.index')->with('status', 'Class deleted successfully.');
+    }
+
     public function assignSubjects(AssignClassSubjectsRequest $request, SchoolClass $schoolClass): JsonResponse
     {
         $subjectIds = collect($request->input('subject_ids', []))

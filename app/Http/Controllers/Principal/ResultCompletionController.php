@@ -15,6 +15,9 @@ class ResultCompletionController extends Controller
     public function index(Request $request, ResultCompletionService $service): View
     {
         $filters = $request->validate([
+            'optional_subject_ids' => ['nullable', 'array', 'max:100'],
+            'optional_subject_ids.*' => ['integer', 'distinct', 'exists:subjects,id'],
+            'entry_status' => ['nullable', Rule::in(['all', 'complete', 'incomplete', 'not_started'])],
             'session' => ['nullable', 'regex:/^\d{4}-\d{4}$/'],
             'exam_type' => ['nullable', Rule::in(array_column(ExamType::options(), 'value'))],
             'class_id' => ['nullable', 'integer', 'exists:school_classes,id'],
@@ -29,6 +32,7 @@ class ResultCompletionController extends Controller
         $filters['topic'] = preg_replace('/\s+/', ' ', trim($filters['topic'] ?? ''));
         $needsTestContext = $filters['exam_type'] === 'class_test' && ($filters['topic'] === '' || empty($filters['exam_date']));
         return view('principal.results.completion', [
+            'optionalSubjects' => $service->optionalSubjects(),
             'filters' => $filters, 'needsTestContext' => $needsTestContext,
             'report' => $needsTestContext ? null : $service->report($filters),
             'sessions' => TeacherAssignment::distinct()->pluck('session')->push($filters['session'])->filter()->unique()->sortDesc()->values(),
