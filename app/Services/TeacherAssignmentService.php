@@ -19,6 +19,41 @@ class TeacherAssignmentService
 
     private bool $classTeacherAssigned = false;
 
+    /** Update only the selected subject allocations; class-teacher duties are untouched. */
+    public function changeSubjects(int $teacherId, string $session, array $classIds, array $subjectIds,
+        string $operation, ?string $decision = null, array $reviewedIds = []): array
+    {
+        return DB::transaction(function () use ($teacherId, $session, $classIds, $subjectIds, $operation, $decision, $reviewedIds): array {
+            // A stable class-row lock also serializes transfers when no assignment exists yet.
+            SchoolClass::query()->whereIn('id', $classIds)->orderBy('id')->lockForUpdate()->get();
+            $query = TeacherAssignment::query()->where('session', trim($session))
+                ->whereIn('class_id', $classIds)->whereIn('subject_id', $subjectIds)
+                ->where('is_class_teacher', false);
+            if ($operation === 'remove') {
+                return ['removed' => (clone $query)->where('teacher_id', $teacherId)->delete(), 'created' => 0];
+            }
+            $conflicts = (clone $query)->where('teacher_id', '!=', $teacherId)
+                ->with(['teacher.user', 'classRoom', 'subject'])->orderBy('id')->get();
+            $ids = $conflicts->pluck('id')->map(fn ($id) => (int) $id)->all();
+            sort($reviewedIds);
+            if ($ids !== [] && (! in_array($decision, ['transfer', 'keep'], true) || $ids !== $reviewedIds)) {
+                return ['conflicts' => $conflicts];
+            }
+            $removed = $decision === 'transfer' ? (clone $query)->where('teacher_id', '!=', $teacherId)->delete() : 0;
+            $created = 0;
+            foreach ($classIds as $classId) {
+                foreach ($subjectIds as $subjectId) {
+                    $assignment = TeacherAssignment::query()->firstOrCreate([
+                        'teacher_id' => $teacherId, 'session' => trim($session), 'class_id' => $classId,
+                        'subject_id' => $subjectId, 'is_class_teacher' => false,
+                    ]);
+                    $created += (int) $assignment->wasRecentlyCreated;
+                }
+            }
+            return ['created' => $created, 'removed' => $removed];
+        });
+    }
+
     public function assignBulk(
         int $teacherId,
         string $session,

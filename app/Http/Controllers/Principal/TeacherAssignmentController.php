@@ -125,23 +125,63 @@ class TeacherAssignmentController extends Controller
         ]);
     }
 
+    public function changeSubjects(Request $request, int $teacherId, TeacherAssignmentService $service): View|RedirectResponse
+    {
+        Teacher::query()->findOrFail($teacherId);
+        $payload = $request->validate([
+            'session' => ['required', 'string', 'max:20', 'regex:/\S/'],
+            'class_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'class_ids.*' => ['required', 'integer', 'distinct', 'exists:school_classes,id'],
+            'subject_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'subject_ids.*' => ['required', 'integer', 'distinct', 'exists:subjects,id'],
+            'operation' => ['required', 'in:add,remove'],
+            'class_teacher_class_id' => ['nullable', 'integer', 'exists:school_classes,id'],
+            'decision' => ['nullable', 'in:transfer,keep'],
+            'review_token' => ['nullable', 'string'],
+        ]);
+        $reviewedIds = [];
+        $decision = null;
+        if (! empty($payload['review_token'])) {
+            try {
+                $review = \Illuminate\Support\Facades\Crypt::decryptString($payload['review_token']);
+                $review = json_decode($review, true, flags: JSON_THROW_ON_ERROR);
+                if ($review['expires'] >= time() && $review['teacher'] === $teacherId
+                    && $review['user'] === (int) $request->user()->id
+                    && $review['selection'] === [$payload['session'], $payload['class_ids'], $payload['subject_ids'], $payload['operation']]) {
+                    $reviewedIds = $review['ids'];
+                    $decision = $payload['decision'] ?? null;
+                }
+            } catch (\Throwable $exception) {
+                // An expired or altered review must be displayed again before any transfer.
+            }
+        }
+        $result = \Illuminate\Support\Facades\DB::transaction(function () use ($service, $teacherId, $payload, $decision, $reviewedIds) {
+            $result = $service->changeSubjects($teacherId, $payload['session'], $payload['class_ids'],
+                $payload['subject_ids'], $payload['operation'], $decision, $reviewedIds);
+            if (! isset($result['conflicts']) && ! empty($payload['class_teacher_class_id']) && $payload['operation'] === 'add') {
+                $service->assignClassTeacher($teacherId, $payload['session'], (int) $payload['class_teacher_class_id']);
+            }
+            return $result;
+        });
+        if (isset($result['conflicts'])) {
+            $token = \Illuminate\Support\Facades\Crypt::encryptString(json_encode([
+                'expires' => time() + 900, 'teacher' => $teacherId, 'user' => (int) $request->user()->id,
+                'selection' => [$payload['session'], $payload['class_ids'], $payload['subject_ids'], $payload['operation']],
+                'ids' => $result['conflicts']->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            ]));
+            return view('principal.teacher-assignments.confirm-subjects', compact('payload', 'token', 'teacherId', 'result'));
+        }
+        return redirect()->route('principal.teacher-assignments.index', [
+            'session' => $payload['session'], 'focus_teacher' => $teacherId,
+        ])->with('success', $result['created'].' subject assignment(s) added; '.$result['removed'].' removed.');
+    }
+
     public function storeBulk(
         BulkTeacherAssignmentRequest $request,
         TeacherAssignmentService $service
-    ): RedirectResponse {
-        $payload = $request->validated();
-
-        $summary = $service->assignBulk(
-            (int) $payload['teacher_id'],
-            (string) $payload['session'],
-            $payload['class_ids'],
-            $payload['subject_ids'],
-            isset($payload['class_teacher_class_id']) ? (int) $payload['class_teacher_class_id'] : null
-        );
-
-        return redirect()
-            ->route('principal.teacher-assignments.index', ['session' => $payload['session']])
-            ->with('success', $this->bulkAssignmentMessage('Bulk assignment saved.', $summary));
+    ): View|RedirectResponse {
+        $request->merge(['operation' => 'add']);
+        return $this->changeSubjects($request, (int) $request->validated('teacher_id'), $service);
     }
 
     public function search(Request $request, TeacherAssignmentService $service): JsonResponse
@@ -217,23 +257,9 @@ class TeacherAssignmentController extends Controller
         BulkTeacherAssignmentRequest $request,
         int $teacherId,
         TeacherAssignmentService $service
-    ): RedirectResponse {
-        $payload = $request->validated();
-
-        $summary = $service->assignBulk(
-            $teacherId,
-            (string) $payload['session'],
-            $payload['class_ids'],
-            $payload['subject_ids'],
-            isset($payload['class_teacher_class_id']) ? (int) $payload['class_teacher_class_id'] : null
-        );
-
-        return redirect()
-            ->route('principal.teacher-assignments.index', [
-                'session' => $payload['session'],
-                'focus_teacher' => $teacherId,
-            ])
-            ->with('success', $this->bulkAssignmentMessage('Teacher assignments updated.', $summary));
+    ): View|RedirectResponse {
+        $request->merge(['operation' => 'add']);
+        return $this->changeSubjects($request, $teacherId, $service);
     }
 
     public function replaceSessionAssignmentsForTeacher(

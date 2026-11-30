@@ -64,107 +64,31 @@
     </div>
 
     <div class="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4">
-        <h4 class="text-sm font-semibold text-slate-900">Update Assignments for This Teacher</h4>
-        <p class="mt-1 text-xs text-slate-600">
-            Use Save Assignments to add/update without removing existing rows. Use Replace Session Assignments to overwrite this teacher's selected session assignments.
-        </p>
-
-        <form
-            method="POST"
-            action="{{ route('principal.teacher-assignments.teacher.bulk-store', $teacher->id) }}"
-            class="mt-4 space-y-4"
-            x-data="teacherPanelAssignmentForm(
-                @js($classes->map(fn ($class) => ['id' => (string) $class->id, 'label' => trim($class->name . ' ' . ($class->section ?? ''))])->values()),
-                [],
-                null
-            )"
-            x-init="init()"
-        >
+        <h4 class="font-semibold text-slate-900">Add or remove subjects</h4>
+        <p class="mt-1 text-sm text-slate-600">Select classes and subjects below. Each selected subject applies to every selected class. Class teacher duties stay unchanged.</p>
+        <form method="POST" action="{{ route('principal.teacher-assignments.teacher.subjects', $teacher->id) }}" class="mt-4 space-y-4">
             @csrf
-
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                    <label for="quick_session_{{ $teacher->id }}" class="mb-1 block text-sm font-medium text-slate-700">Session</label>
-                    <select
-                        id="quick_session_{{ $teacher->id }}"
-                        name="session"
-                        required
-                        class="block w-full rounded-md border-slate-300 text-sm shadow-sm focus:border-slate-500 focus:ring-slate-500"
-                    >
-                        @foreach ($sessions as $session)
-                            <option value="{{ $session }}" @selected($selectedSession === $session)>{{ $session }}</option>
-                        @endforeach
-                    </select>
-                </div>
+            <input type="hidden" name="session" value="{{ $selectedSession }}">
+            <div class="grid gap-4 sm:grid-cols-2">
+                @foreach (['class_ids' => ['Classes', $classes], 'subject_ids' => ['Subjects', $subjects]] as $field => [$label, $options])
+                    <fieldset class="min-w-0 rounded-lg border border-slate-300 bg-white p-3">
+                        <legend class="px-1 font-medium">{{ $label }}</legend>
+                        <div class="max-h-64 overflow-y-auto">
+                            @foreach ($options as $option)
+                                <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded px-2 py-2 hover:bg-slate-100">
+                                    <input type="checkbox" name="{{ $field }}[]" value="{{ $option->id }}" class="h-5 w-5 rounded border-slate-400">
+                                    <span class="break-words text-sm">{{ trim($option->name.' '.($field === 'class_ids' ? $option->section : '')) }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                    </fieldset>
+                @endforeach
             </div>
-
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                    <label for="quick_class_ids_{{ $teacher->id }}" class="mb-1 block text-sm font-medium text-slate-700">Classes</label>
-                    <select
-                        id="quick_class_ids_{{ $teacher->id }}"
-                        name="class_ids[]"
-                        multiple
-                        required
-                        x-model="selectedClassIds"
-                        class="block h-48 w-full rounded-md border-slate-300 text-sm shadow-sm focus:border-slate-500 focus:ring-slate-500"
-                    >
-                        @foreach ($classes as $class)
-                            <option value="{{ $class->id }}">
-                                {{ trim($class->name . ' ' . ($class->section ?? '')) }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div>
-                    <label for="quick_subject_ids_{{ $teacher->id }}" class="mb-1 block text-sm font-medium text-slate-700">Subjects</label>
-                    <select
-                        id="quick_subject_ids_{{ $teacher->id }}"
-                        name="subject_ids[]"
-                        multiple
-                        required
-                        class="block h-48 w-full rounded-md border-slate-300 text-sm shadow-sm focus:border-slate-500 focus:ring-slate-500"
-                    >
-                        @foreach ($subjects as $subject)
-                            <option value="{{ $subject->id }}">{{ $subject->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-            </div>
-
-            <div>
-                <label for="quick_class_teacher_class_id_{{ $teacher->id }}" class="mb-1 block text-sm font-medium text-slate-700">Optional Class Teacher Class</label>
-                <select
-                    id="quick_class_teacher_class_id_{{ $teacher->id }}"
-                    name="class_teacher_class_id"
-                    x-model="classTeacherClassId"
-                    class="block w-full rounded-md border-slate-300 text-sm shadow-sm focus:border-slate-500 focus:ring-slate-500"
-                >
-                    <option value="">No class teacher assignment</option>
-                    <template x-for="classOption in selectedClassOptions()" :key="classOption.id">
-                        <option :value="classOption.id" x-text="classOption.label"></option>
-                    </template>
-                </select>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-3">
-                <button
-                    type="submit"
-                    class="inline-flex min-h-10 items-center rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
-                >
-                    Save Assignments
-                </button>
-                <button
-                    type="submit"
-                    formaction="{{ route('principal.teacher-assignments.teacher.replace-session-assignments', $teacher->id) }}"
-                    class="inline-flex min-h-10 items-center rounded-md border border-amber-300 bg-white px-4 py-2 text-sm font-semibold text-amber-700 hover:bg-amber-50"
-                    onclick="return confirm('Replace this teacher\\'s assignments for selected session? Existing assignments for this teacher/session will be removed first.');"
-                >
-                    Replace Session Assignments
-                </button>
+            <p class="text-sm text-slate-600">Removing affects only this teacher's selected subjects in {{ $selectedSession }}. Adding an allocated subject lets you review whether to transfer it or keep both teachers.</p>
+            <div class="flex flex-wrap gap-3">
+                <button name="operation" value="add" class="min-h-11 rounded-md bg-slate-900 px-4 py-2 font-semibold text-white">Add selected subjects</button>
+                <button name="operation" value="remove" class="min-h-11 rounded-md border border-red-300 bg-white px-4 py-2 font-semibold text-red-700" onclick="return confirm('Remove the selected subjects from this teacher for the selected classes?');">Remove selected subjects</button>
             </div>
         </form>
     </div>
 </div>
-

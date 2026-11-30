@@ -721,6 +721,11 @@ Route::middleware(['auth', 'force-password-change'])->group(function () {
         ->whereNumber('teacher')
         ->name('principal.teacher-assignments.teacher.show');
 
+    Route::post('/principal/teacher-assignments/teacher/{teacher}/subjects', [PrincipalTeacherAssignmentController::class, 'changeSubjects'])
+        ->middleware(['role:Principal|Admin', 'permission:assign_teachers'])
+        ->whereNumber('teacher')
+        ->name('principal.teacher-assignments.teacher.subjects');
+
     Route::post('/principal/teacher-assignments/teacher/{teacher}/bulk-store', [PrincipalTeacherAssignmentController::class, 'storeBulkForTeacher'])
         ->middleware(['role:Principal|Admin', 'permission:assign_teachers'])
         ->whereNumber('teacher')
