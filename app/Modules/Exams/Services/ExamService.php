@@ -397,6 +397,7 @@ class ExamService
                 'sequence_number' => $exam?->sequence_number !== null ? (int) $exam->sequence_number : null,
                 'exam_date' => $exam?->exam_date?->toDateString(),
                 'total_marks' => $usesGradeSystem ? null : $exam?->total_marks,
+                'can_edit_total_marks' => ! $usesGradeSystem && ! $lockedByResultLock && ! $lockedByEditWindow && ($exam?->correctionsAreOpen() ?? false),
                 'marking_mode' => $markingMode,
                 'locked' => $lockedByResultLock || $lockedByEditWindow,
                 'locked_message' => $lockedMessage,
@@ -532,6 +533,7 @@ class ExamService
                 throw new RuntimeException('Exam entries are locked. Ask the Principal to open a correction window.');
             }
 
+            $oldTotalMarks = $exam->total_marks;
             $examUpdates = [];
             if ((string) $exam->marking_mode !== $markingMode) {
                 $examUpdates['marking_mode'] = $markingMode;
@@ -549,7 +551,10 @@ class ExamService
                 if ($exam->total_marks === null) {
                     $examUpdates['total_marks'] = $totalMarks;
                 } elseif ((int) $exam->total_marks !== $totalMarks) {
-                    throw new RuntimeException('Total marks are already set for this exam and cannot be changed.');
+                    if (! $exam->correctionsAreOpen()) {
+                        throw new RuntimeException('Ask the Principal to open a correction window before changing total marks.');
+                    }
+                    $examUpdates['total_marks'] = $totalMarks;
                 }
             }
 
@@ -705,7 +710,8 @@ class ExamService
                 $oldGrade = $existingMark?->grade;
                 $shouldLog = $actionType === 'created'
                     || (int) ($oldMarks ?? -1) !== $obtained
-                    || $oldGrade !== null;
+                    || $oldGrade !== null
+                    || (int) ($existingMark?->total_marks ?? 0) !== $effectiveTotalMarks;
 
                 if ($shouldLog) {
                     $this->storeTeacherResultEntryLog([
@@ -724,8 +730,27 @@ class ExamService
                         'acted_by' => $userId,
                         'remarks' => $actionType === 'created'
                             ? 'Result entry created from teacher exam sheet.'
-                            : 'Result entry updated from teacher exam sheet.',
+                            : 'Result entry updated from teacher exam sheet. Total marks: '.($existingMark?->total_marks ?? $oldTotalMarks).' -> '.$effectiveTotalMarks.'.',
                     ]);
+                }
+            }
+
+            if (! $usesGradeSystem && $oldTotalMarks !== null && (int) $oldTotalMarks !== $effectiveTotalMarks) {
+                // Partial sheets must not leave saved entries with an incompatible denominator.
+                $remaining = Mark::query()->where('exam_id', $exam->id)->whereNotIn('student_id', array_column($records, 'student_id'))->get();
+                foreach ($remaining as $entry) {
+                    if ((int) $entry->obtained_marks > $effectiveTotalMarks) {
+                        throw new RuntimeException('The new total is below an existing obtained mark. Update that student entry too.');
+                    }
+                    $this->storeTeacherResultEntryLog([
+                        'teacher_id' => (int) $teacher->id, 'student_id' => $entry->student_id,
+                        'class_id' => $classId, 'subject_id' => $subjectId, 'session' => $session,
+                        'exam_type' => $examType, 'old_marks' => $entry->obtained_marks, 'new_marks' => $entry->obtained_marks,
+                        'old_grade' => null, 'new_grade' => null, 'action_type' => 'updated',
+                        'action_at' => now(), 'acted_by' => $userId,
+                        'remarks' => 'Total marks corrected: '.$entry->total_marks.' -> '.$effectiveTotalMarks.'.',
+                    ]);
+                    $entry->forceFill(['total_marks' => $effectiveTotalMarks])->save();
                 }
             }
 

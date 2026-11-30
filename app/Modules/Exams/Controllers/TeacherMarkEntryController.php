@@ -209,7 +209,8 @@ class TeacherMarkEntryController extends Controller
                     ? (int) $validated['obtained_marks']
                     : null,
                 $validated['grade'] ?? null,
-                trim((string) $validated['edit_reason'])
+                trim((string) $validated['edit_reason']),
+                isset($validated['total_marks']) ? (int) $validated['total_marks'] : null
             );
         } catch (ValidationException $exception) {
             return back()

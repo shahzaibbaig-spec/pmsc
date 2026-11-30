@@ -59,7 +59,7 @@ class TeacherMarkAuditService
      */
     public function lockStateForMark(Mark $mark, ?User $user = null): array
     {
-        $mark->loadMissing('exam:id,class_id');
+        $mark->load('exam');
 
         $examId = $mark->exam_id ? (int) $mark->exam_id : null;
         $classId = (int) ($mark->exam?->class_id ?? 0);
@@ -72,7 +72,7 @@ class TeacherMarkAuditService
                 'message' => null,
             ];
 
-        $canEditByWindow = $this->canEdit($mark);
+        $canEditByWindow = $this->canEdit($mark) || ($mark->exam?->correctionsAreOpen() ?? false);
         $canEditByLock = true;
         if ($user instanceof User && $classId > 0 && $session !== '') {
             $canEditByLock = $this->resultLockService->canEditResult($user, $session, $classId, $examId);
@@ -93,7 +93,7 @@ class TeacherMarkAuditService
         ];
     }
 
-    public function updateMarkEntry(int $userId, Mark $mark, ?int $newMarks, ?string $newGrade, string $reason): void
+    public function updateMarkEntry(int $userId, Mark $mark, ?int $newMarks, ?string $newGrade, string $reason, ?int $newTotalMarks = null): void
     {
         $teacher = $this->resolveTeacherOrFail($userId);
         $this->assertOwnership($teacher, $mark);
@@ -177,14 +177,25 @@ class TeacherMarkAuditService
             return;
         }
 
-        $totalMarks = (int) ($mark->total_marks ?? $mark->exam?->total_marks ?? 0);
+        $oldTotalMarks = (int) ($mark->total_marks ?? $mark->exam?->total_marks ?? 0);
+        $totalMarks = $newTotalMarks ?? $oldTotalMarks;
+        if ($totalMarks !== $oldTotalMarks && ! ($mark->exam?->correctionsAreOpen() ?? false)) {
+            throw new RuntimeException('Ask the Principal to open a correction window before changing total marks.');
+        }
+        if ($totalMarks < 1 || ($newTotalMarks !== null && $totalMarks > 1000)) {
+            throw new RuntimeException('Total marks must be between 1 and 1000.');
+        }
+        if ($totalMarks !== $oldTotalMarks) {
+            $reason .= ' [Total marks: '.$oldTotalMarks.' -> '.$totalMarks.']';
+        }
         if ($newMarks === null || $newMarks < 0 || $newMarks > $totalMarks) {
             throw new RuntimeException('Obtained marks must be between 0 and total marks.');
         }
 
-        DB::transaction(function () use ($mark, $newMarks, $userId, $reason, $oldMarks, $editedAt): void {
+        DB::transaction(function () use ($mark, $newMarks, $userId, $reason, $oldMarks, $editedAt, $totalMarks): void {
             $mark->forceFill([
                 'obtained_marks' => $newMarks,
+                'total_marks' => $totalMarks,
                 'grade' => null,
             ])->save();
 

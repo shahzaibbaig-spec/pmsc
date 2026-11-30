@@ -739,8 +739,8 @@
 
                 if (!state.usesGradeSystem && result.exam?.total_marks) {
                     totalMarksInput.value = result.exam.total_marks;
-                    totalMarksInput.readOnly = true;
-                    totalMarksInput.classList.add('bg-gray-100');
+                    totalMarksInput.readOnly = !result.exam.can_edit_total_marks;
+                    totalMarksInput.classList.toggle('bg-gray-100', totalMarksInput.readOnly);
                 } else if (!state.usesGradeSystem) {
                     totalMarksInput.readOnly = false;
                     totalMarksInput.classList.remove('bg-gray-100');
@@ -1003,6 +1003,10 @@
                 state.page += 1;
                 renderStudents();
             }
+        });
+
+        totalMarksInput.addEventListener('input', () => {
+            marksBody.querySelectorAll('input[type=number]').forEach(input => { input.max = totalMarksInput.value; });
         });
 
         loadSheetBtn.addEventListener('click', loadSheet);

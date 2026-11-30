@@ -87,7 +87,7 @@
                                 </div>
                             </div>
                         @else
-                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2" x-data="{ totalMarks: @js(old('total_marks', $mark->total_marks)) }">
                                 <div>
                                     <x-input-label for="obtained_marks" value="Obtained Marks" />
                                     <x-text-input
@@ -95,7 +95,7 @@
                                         name="obtained_marks"
                                         type="number"
                                         min="0"
-                                        max="{{ $mark->total_marks }}"
+                                        ::max="totalMarks"
                                         class="mt-1 block min-h-11 w-full disabled:bg-gray-100"
                                         :value="old('obtained_marks', $mark->obtained_marks)"
                                         required
@@ -107,11 +107,17 @@
                                     <x-input-label for="total_marks" value="Total Marks" />
                                     <x-text-input
                                         id="total_marks"
+                                        name="total_marks"
+                                        x-model="totalMarks"
+                                        min="1"
+                                        max="1000"
+                                        required
                                         type="number"
-                                        class="mt-1 block min-h-11 w-full bg-gray-100"
-                                        :value="$mark->total_marks"
-                                        readonly
+                                        class="mt-1 block min-h-11 w-full read-only:bg-gray-100"
+                                        :value="old('total_marks', $mark->total_marks)"
+                                        :readonly="! ($lockState['can_edit'] ?? false) || ! ($mark->exam?->correctionsAreOpen() ?? false)"
                                     />
+                                    <p class="mt-1 text-sm text-gray-500">Changes the total for this student entry. Use the assessment sheet to change the whole exam total.</p>
                                 </div>
                             </div>
                         @endif

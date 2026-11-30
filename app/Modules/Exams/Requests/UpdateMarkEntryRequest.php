@@ -40,6 +40,7 @@ class UpdateMarkEntryRequest extends FormRequest
             'grade' => $usesGradeSystem
                 ? ['required', 'string', Rule::in($assessmentModeService->gradeCodes())]
                 : ['nullable'],
+            'total_marks' => $usesGradeSystem ? ['prohibited'] : ['sometimes', 'required', 'integer', 'min:1', 'max:1000'],
             'edit_reason' => ['required', 'string', 'max:1000'],
         ];
     }
@@ -68,7 +69,7 @@ class UpdateMarkEntryRequest extends FormRequest
                 $validator->errors()->add('grade', 'Grade is only allowed for PG, Prep, Nursery, and Class 1.');
             }
 
-            $totalMarks = (int) ($mark->total_marks ?? $mark->exam?->total_marks ?? 0);
+            $totalMarks = (int) ($this->input('total_marks', $mark->total_marks ?? $mark->exam?->total_marks ?? 0));
             $obtainedMarks = $this->input('obtained_marks');
             if ($obtainedMarks !== null && $totalMarks > 0 && (int) $obtainedMarks > $totalMarks) {
                 $validator->errors()->add('obtained_marks', 'Obtained marks must be between 0 and total marks.');
@@ -84,7 +85,7 @@ class UpdateMarkEntryRequest extends FormRequest
             return false;
         }
 
-        $mark->loadMissing('exam:id,class_id,marking_mode', 'exam.classRoom:id,name,section');
+        $mark->loadMissing('exam:id,class_id,subject_id,marking_mode', 'exam.classRoom:id,name,section');
 
         $mode = $markingModeService->resolveMarkingMode(
             $mark->exam,
