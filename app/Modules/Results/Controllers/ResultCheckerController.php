@@ -66,8 +66,8 @@ class ResultCheckerController extends Controller
         ]);
         $filters['result_scope'] ??= ! empty($filters['student_id']) || ! empty($filters['student'])
             ? 'student' : (! empty($filters['class_id']) ? 'class' : 'global');
-        if ($filters['result_scope'] === 'global') {
-            $filters['class_id'] = null;
+        if ($filters['result_scope'] === 'global' && ! empty($filters['class_id'])) {
+            $filters['result_scope'] = 'class';
         }
         if ($filters['result_scope'] !== 'student') {
             $filters['student_id'] = null;

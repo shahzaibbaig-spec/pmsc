@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
     /* Keep one set of form controls and table semantics while presenting records as cards. */
     .mobile-records,
     .mobile-records tbody {
@@ -32,6 +32,17 @@
         min-width: 0;
         padding: 0.5rem 1rem;
         overflow-wrap: anywhere;
+    }
+
+    .checker-records tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .checker-records td[data-label="Student"],
+    .checker-records td[data-label="Result card"],
+    .checker-records td[colspan] {
+        grid-column: 1 / -1;
     }
 
     .mobile-records td[data-label]::before {

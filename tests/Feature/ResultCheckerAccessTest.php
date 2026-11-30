@@ -80,10 +80,19 @@ class ResultCheckerAccessTest extends TestCase
         $this->actingAs($user)->get($url)->assertOk()->assertSee('Pupil 7')->assertSee('Pupil 10')
             ->assertViewHas('records', fn ($records) => $records->total() === 2)
             ->assertViewHas('filters', fn ($filters) => $filters['result_scope'] === 'global');
-        $this->get($url.'?result_scope=global&class_id='.$class->id.'&student_id='.$student->id)
+        // A chosen class wins over the default global scope, even without JavaScript.
+        foreach (['marks', 'published'] as $source) {
+            $this->get($url.'?result_scope=global&class_id='.$class->id.'&student_id='.$student->id.'&source='.$source)
+                ->assertOk()->assertDontSee('Pupil 7')->assertSee('Pupil 10')
+                ->assertViewHas('records', fn ($records) => $records->total() === 1)
+                ->assertViewHas('filters', fn ($filters) => $filters['class_id'] == $class->id
+                    && $filters['result_scope'] === 'class' && $filters['student_id'] === null);
+        }
+        $this->get($url.'?result_scope=global&student_id='.$student->id)
             ->assertOk()->assertSee('Pupil 7')->assertSee('Pupil 10')
-            ->assertViewHas('records', fn ($records) => $records->total() === 2)
-            ->assertViewHas('filters', fn ($filters) => $filters['class_id'] === null && $filters['student_id'] === null);
+            ->assertViewHas('records', fn ($records) => $records->total() === 2);
+        $this->getJson($url.'?result_scope=global&class_id=999999')
+            ->assertUnprocessable()->assertJsonValidationErrors('class_id');
         $this->getJson($url.'?result_scope=class')->assertUnprocessable()->assertJsonValidationErrors('class_id');
         $this->get($url.'?student=RC-10&exam_type=class_test&session=2026-2027')
             ->assertOk()->assertSee('Pupil 10')->assertDontSee('Pupil 7');

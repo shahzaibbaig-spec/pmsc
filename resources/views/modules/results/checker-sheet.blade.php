@@ -11,7 +11,7 @@
         @page { size: landscape; margin: 10mm; }
     }
 </style>
-<section class="sheet-print-area space-y-6 rounded-xl bg-white p-5">
+<section class="sheet-print-area min-w-0 space-y-6 rounded-xl border border-slate-200 bg-white p-3 sm:p-5">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <h3 class="text-lg font-semibold">Consolidated {{ \App\Modules\Exams\Enums\ExamType::from($filters['exam_type'])->label() }} Results</h3>
@@ -20,24 +20,24 @@
             @endif
             <p class="text-sm text-slate-500">{{ $sheet->sum(fn ($group) => $group['cards']->count()) }} student assessment rows · {{ $published ? 'Published snapshots' : 'Recorded marks' }} · All matching results shown</p>
         </div>
-        <x-ui.button type="button" onclick="window.print()">Print / Save PDF</x-ui.button>
+        <x-ui.button type="button" size="lg" class="w-full sm:w-auto" onclick="window.print()">Print / Save PDF</x-ui.button>
     </div>
     @forelse($sheet as $group)
         @php($first = $group['first'])
         <div>
             <h4 class="mb-2 font-semibold">{{ trim(($first['classRoom']?->name ?? '').' '.($first['classRoom']?->section ?? '')) ?: 'Class not recorded' }} · {{ $first['session'] }} · {{ $first['title'] }}</h4>
             <div class="overflow-x-auto">
-                <table class="w-full border-collapse text-left text-sm">
-                    <thead><tr class="bg-slate-100">
-                        <th class="border border-slate-200 p-2">Student</th>
-                        @foreach($group['subjects'] as $subject)<th class="border border-slate-200 p-2">{{ $subject['name'] }}</th>@endforeach
-                        <th class="border border-slate-200 p-2">Total</th><th class="border border-slate-200 p-2">Percentage</th><th class="border border-slate-200 p-2">Comments</th>
+                <table role="table" class="mobile-records w-full border-collapse text-left text-sm">
+                    <thead role="rowgroup"><tr role="row" class="bg-slate-100">
+                        <th role="columnheader" class="border border-slate-200 p-2">Student</th>
+                        @foreach($group['subjects'] as $subject)<th role="columnheader" class="border border-slate-200 p-2">{{ $subject['name'] }}</th>@endforeach
+                        <th role="columnheader" class="border border-slate-200 p-2">Total</th><th role="columnheader" class="border border-slate-200 p-2">Percentage</th><th role="columnheader" class="border border-slate-200 p-2">Comments</th>
                     </tr></thead>
-                    <tbody>@foreach($group['cards'] as $card)
-                        <tr>
-                            <td class="border border-slate-200 p-2 align-top"><strong>{{ $card['student']?->name ?? 'Unknown student' }}</strong><br>{{ $card['student']?->student_id }}</td>
+                    <tbody role="rowgroup">@foreach($group['cards'] as $card)
+                        <tr role="row">
+                            <td role="cell" data-label="Student" class="border border-slate-200 p-2 align-top"><strong>{{ $card['student']?->name ?? 'Unknown student' }}</strong><br>{{ $card['student']?->student_id }}</td>
                             @foreach($group['subjects'] as $subject)
-                                <td class="border border-slate-200 p-2 align-top">
+                                <td role="cell" data-label="{{ $subject['name'] }}" class="border border-slate-200 p-2 align-top">
                                     @forelse($card['rows']->where('subject_id', $subject['id']) as $row)
                                         <div>{{ $row['obtained'] !== null ? $row['obtained'].' / '.$row['total'] : $row['grade'] }}
                                             @if($row['percentage'] !== null)<span class="block text-xs text-slate-500">{{ number_format($row['percentage'], 2) }}% · {{ $row['grade'] }}</span>@endif
@@ -47,9 +47,9 @@
                                     @endforelse
                                 </td>
                             @endforeach
-                            <td class="border border-slate-200 p-2 align-top">{{ $card['numericCount'] ? $card['obtained'].' / '.$card['total'] : '—' }}</td>
-                            <td class="border border-slate-200 p-2 align-top">{{ $card['overall'] !== null ? number_format($card['overall'], 2).'%' : '—' }}</td>
-                            <td class="min-w-80 border border-slate-200 p-2 align-top">
+                            <td role="cell" data-label="Total" class="border border-slate-200 p-2 align-top">{{ $card['numericCount'] ? $card['obtained'].' / '.$card['total'] : '—' }}</td>
+                            <td role="cell" data-label="Percentage" class="border border-slate-200 p-2 align-top">{{ $card['overall'] !== null ? number_format($card['overall'], 2).'%' : '—' }}</td>
+                            <td role="cell" data-label="Comments" class="md:min-w-80 break-words border border-slate-200 p-2 align-top">
                                 <strong class="text-xs">{{ $card['commentLabel'] }}@if($card['commentAuthor']) · {{ $card['commentAuthor'] }}@endif</strong>
                                 <div class="whitespace-pre-line">{{ $card['comment'] }}</div>
                             </td>
