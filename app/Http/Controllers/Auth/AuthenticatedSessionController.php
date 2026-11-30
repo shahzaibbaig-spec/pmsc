@@ -28,6 +28,10 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
+        // Old bookmarks and expired sessions may retain a deleted page or another
+        // account's destination. Start each login at the role-aware entry point.
+        $request->session()->forget('url.intended');
+
         $user = $request->user();
         if ($user && $user->hasRole('Teacher') && (bool) $user->must_change_password) {
             return redirect()
@@ -35,7 +39,7 @@ class AuthenticatedSessionController extends Controller
                 ->with('force_password_change', 'Please change your password to continue.');
         }
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        return redirect()->route('dashboard');
     }
 
     /**

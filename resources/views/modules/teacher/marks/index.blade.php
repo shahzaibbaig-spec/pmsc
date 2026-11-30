@@ -104,20 +104,20 @@
 
             <div class="overflow-hidden rounded-lg bg-white shadow-sm">
                 <div class="overflow-x-auto">
-                    <table class="min-w-[1120px] divide-y divide-gray-200">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="sticky left-0 z-20 bg-gray-50 px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">Student</th>
-                                <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">Class</th>
-                                <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">Subject</th>
-                                <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">Exam</th>
-                                <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">Recorded Result</th>
-                                <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">Entry Mode</th>
-                                <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">Entered At</th>
-                                <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">Actions</th>
+                    <table role="table" class="mobile-records w-full md:min-w-[1120px] divide-y divide-gray-200">
+                        <thead role="rowgroup" class="bg-gray-50">
+                            <tr role="row">
+                                <th role="columnheader" class="sticky left-0 z-20 bg-gray-50 px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">Student</th>
+                                <th role="columnheader" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">Class</th>
+                                <th role="columnheader" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">Subject</th>
+                                <th role="columnheader" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">Exam</th>
+                                <th role="columnheader" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">Recorded Result</th>
+                                <th role="columnheader" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">Entry Mode</th>
+                                <th role="columnheader" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">Entered At</th>
+                                <th role="columnheader" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">Actions</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-200 bg-white">
+                        <tbody role="rowgroup" class="divide-y divide-gray-200 bg-white">
                             @forelse($entries as $mark)
                                 @php
                                     $examTypeRaw = $mark->exam?->exam_type;
@@ -134,14 +134,14 @@
                                     $usesGradeSystem = (bool) $mark->getAttribute('uses_grade_system');
                                     $gradeLabel = $mark->getAttribute('grade_label');
                                 @endphp
-                                <tr>
-                                    <td class="sticky left-0 z-10 bg-white px-4 py-3 text-sm text-gray-800">
+                                <tr role="row">
+                                    <td role="cell" data-label="Student" class="sticky left-0 z-10 bg-white px-4 py-3 text-sm text-gray-800">
                                         <div class="font-medium">{{ $mark->student?->name ?? 'Student' }}</div>
                                         <div class="text-xs text-gray-500">{{ $mark->student?->student_id }}</div>
                                     </td>
-                                    <td class="px-4 py-3 text-sm text-gray-700">{{ $classLabel }}</td>
-                                    <td class="px-4 py-3 text-sm text-gray-700">{{ $mark->exam?->subject?->name ?? '-' }}</td>
-                                    <td class="px-4 py-3 text-sm text-gray-700">
+                                    <td role="cell" data-label="Class" class="px-4 py-3 text-sm text-gray-700">{{ $classLabel }}</td>
+                                    <td role="cell" data-label="Subject" class="px-4 py-3 text-sm text-gray-700">{{ $mark->exam?->subject?->name ?? '-' }}</td>
+                                    <td role="cell" data-label="Exam" class="px-4 py-3 text-sm text-gray-700">
                                         <div class="font-medium">{{ $examLabel }}</div>
                                         <div class="text-xs text-gray-500">{{ $mark->session }}</div>
                                         @if ($resultLocked)
@@ -152,7 +152,7 @@
                                             </div>
                                         @endif
                                     </td>
-                                    <td class="px-4 py-3 text-sm text-gray-700">
+                                    <td role="cell" data-label="Recorded Result" class="px-4 py-3 text-sm text-gray-700">
                                         @if ($usesGradeSystem)
                                             <div class="font-semibold text-gray-900">{{ $mark->grade ?? '-' }}</div>
                                             <div class="text-xs text-gray-500">{{ $gradeLabel ?? 'Grade-based entry' }}</div>
@@ -161,22 +161,22 @@
                                             <div class="text-xs text-gray-500">out of {{ $mark->total_marks }}</div>
                                         @endif
                                     </td>
-                                    <td class="px-4 py-3 text-sm text-gray-700">
+                                    <td role="cell" data-label="Entry Mode" class="px-4 py-3 text-sm text-gray-700">
                                         @if ($usesGradeSystem)
                                             <span class="inline-flex rounded-full bg-indigo-100 px-2 py-1 text-xs font-semibold text-indigo-700">Grade</span>
                                         @else
                                             <span class="inline-flex rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">Marks</span>
                                         @endif
                                     </td>
-                                    <td class="px-4 py-3 text-sm text-gray-700">{{ optional($mark->created_at)->format('Y-m-d H:i') }}</td>
-                                    <td class="px-4 py-3 text-sm">
+                                    <td role="cell" data-label="Entered At" class="px-4 py-3 text-sm text-gray-700">{{ optional($mark->created_at)->format('Y-m-d H:i') }}</td>
+                                    <td role="cell" data-label="Actions" class="px-4 py-3 text-sm">
                                         <div class="flex flex-wrap items-center gap-2">
                                             @if ($canEdit)
-                                                <a href="{{ route('teacher.marks.entries.edit', $mark) }}" class="inline-flex min-h-10 items-center rounded-md border border-indigo-300 px-3 text-xs font-medium text-indigo-700 hover:bg-indigo-50">
+                                                <a href="{{ route('teacher.marks.entries.edit', $mark) }}" class="inline-flex min-h-11 items-center rounded-md border border-indigo-300 px-3 text-xs font-medium text-indigo-700 hover:bg-indigo-50">
                                                     Edit
                                                 </a>
                                             @else
-                                                <span class="inline-flex min-h-10 items-center rounded-md border border-gray-200 px-3 text-xs font-medium text-gray-400">
+                                                <span class="inline-flex min-h-11 items-center rounded-md border border-gray-200 px-3 text-xs font-medium text-gray-400">
                                                     Edit Locked
                                                 </span>
                                             @endif
@@ -185,7 +185,7 @@
                                                 @csrf
                                                 @method('DELETE')
                                                 <input type="hidden" name="edit_reason" value="">
-                                                <button type="submit" class="inline-flex min-h-10 items-center rounded-md border border-red-300 px-3 text-xs font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50" @disabled(! $canEdit)>
+                                                <button type="submit" class="inline-flex min-h-11 items-center rounded-md border border-red-300 px-3 text-xs font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50" @disabled(! $canEdit)>
                                                     Delete
                                                 </button>
                                             </form>
@@ -196,8 +196,8 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="8" class="px-4 py-8 text-center text-sm text-gray-500">
+                                <tr role="row">
+                                    <td role="cell" colspan="8" class="px-4 py-8 text-center text-sm text-gray-500">
                                         No assessment entries found.
                                     </td>
                                 </tr>

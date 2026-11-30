@@ -1,3 +1,45 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@media (max-width: 767px) {
+    /* Keep one set of form controls and table semantics while presenting records as cards. */
+    .mobile-records,
+    .mobile-records tbody {
+        display: block;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .mobile-records thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .mobile-records tbody tr {
+        display: block;
+        padding: 0.75rem 0;
+    }
+
+    .mobile-records tbody td {
+        position: static;
+        display: block;
+        width: 100%;
+        min-width: 0;
+        padding: 0.5rem 1rem;
+        overflow-wrap: anywhere;
+    }
+
+    .mobile-records td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 0.25rem;
+        color: #475569;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+}

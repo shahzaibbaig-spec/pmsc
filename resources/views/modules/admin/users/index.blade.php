@@ -12,7 +12,7 @@
                     <h3 class="text-lg font-medium text-gray-900" id="formTitle">Create User</h3>
                     <p class="text-sm text-gray-600 mt-1">Only Admin can create, edit, delete users and assign roles.</p>
 
-                    <div id="formErrors" class="mt-4 hidden rounded-md bg-red-50 p-3 text-sm text-red-700"></div>
+                    <div id="formErrors" role="alert" tabindex="-1" class="mt-4 hidden rounded-md bg-red-50 p-3 text-sm text-red-700"></div>
 
                     <form id="userForm" class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                         <input type="hidden" id="userId" name="user_id">
@@ -108,14 +108,15 @@
                 <div class="p-6">
                     <div class="flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
                         <h3 class="text-lg font-medium text-gray-900">Users</h3>
-                        <div class="flex items-center gap-2">
+                        <div class="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                             <input
                                 id="searchInput"
+                                aria-label="Search users"
                                 type="text"
                                 placeholder="Search by name, email, role"
-                                class="border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm text-sm"
+                                class="min-h-11 min-w-0 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm text-sm sm:w-auto"
                             >
-                            <select id="perPage" class="border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm text-sm">
+                            <select id="perPage" aria-label="Users per page" class="min-h-11 min-w-0 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm text-sm sm:w-auto">
                                 <option value="10">10</option>
                                 <option value="25">25</option>
                                 <option value="50">50</option>
@@ -123,6 +124,7 @@
                         </div>
                     </div>
 
+                    <div id="userActionStatus" role="status" class="mt-3 text-sm text-slate-700"></div>
                     <div class="mt-4 overflow-x-auto">
                         <table class="min-w-full divide-y divide-gray-200">
                             <thead class="bg-gray-50">
@@ -255,7 +257,8 @@
 
         function showErrors(messages) {
             formErrors.classList.remove('hidden');
-            formErrors.innerHTML = '<ul class="list-disc ps-5">' + messages.map(m => `<li>${m}</li>`).join('') + '</ul>';
+            formErrors.innerHTML = '<ul class="list-disc ps-5">' + messages.map(m => `<li>${window.NSMS.escapeHtml(m)}</li>`).join('') + '</ul>';
+            formErrors.focus();
         }
 
         function hideErrors() {
@@ -439,7 +442,7 @@
 
             const result = await response.json();
             if (!response.ok) {
-                alert(result.message || 'Delete failed.');
+                document.getElementById('userActionStatus').textContent = result.message || 'Delete failed.';
                 return;
             }
 
@@ -459,12 +462,12 @@
 
             const result = await response.json();
             if (!response.ok) {
-                alert(result.message || 'Role assignment failed.');
+                document.getElementById('userActionStatus').textContent = result.message || 'Role assignment failed.';
                 return false;
             }
 
             if (alertOnSuccess) {
-                alert('Role assigned successfully.');
+                document.getElementById('userActionStatus').textContent = 'Role assigned successfully.';
             }
 
             await loadUsers();

@@ -84,11 +84,11 @@
         </script>
         <style>[x-cloak]{display:none !important;}</style>
     </head>
-    <body class="bg-slate-100 font-sans text-slate-900 antialiased" x-data="{ sidebarOpen: false }">
+    <body class="bg-slate-100 font-sans text-slate-900 antialiased" x-data="appShell" @keydown.escape.window="closeSidebar()">
         <div class="min-h-screen">
             @include('layouts.partials.sidebar')
 
-            <div class="lg:pl-72">
+            <div class="min-w-0 lg:pl-72" :inert="sidebarOpen && !desktop ? true : null">
                 @include('layouts.partials.topbar')
 
                 <main class="px-4 py-5 sm:px-6 lg:px-8">

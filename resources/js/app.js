@@ -1,5 +1,7 @@
 import './bootstrap';
 import { AjaxTable } from './ajaxTable';
+import { appShell } from './appShell';
+import { initStudentSearch } from './studentSearch';
 
 import Alpine from 'alpinejs';
 
@@ -26,4 +28,6 @@ window.NSMS.escapeHtml = window.NSMS.escapeHtml || function (value) {
         .replace(/'/g, '&#039;');
 };
 
+Alpine.data('appShell', appShell);
 Alpine.start();
+initStudentSearch();

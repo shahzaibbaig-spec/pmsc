@@ -5,6 +5,10 @@
 
     RewriteEngine On
 
+    # Keep KORT's login, sessions and generated links on the canonical host.
+    RewriteCond %{HTTP_HOST} ^www\.kortedu\.houroflight\.com(?::[0-9]+)?$ [NC]
+    RewriteRule ^ https://kortedu.houroflight.com%{REQUEST_URI} [R=308,L,NE]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

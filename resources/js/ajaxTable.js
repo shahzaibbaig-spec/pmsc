@@ -14,6 +14,9 @@ export class AjaxTable {
         this.errorText = options.errorText || 'Failed to load records.';
         this.extraParams = options.extraParams || (() => ({}));
         this.onLoaded = options.onLoaded || (() => null);
+        this.requestId = 0;
+        this.controller = null;
+        this.headers = [...(this.tbody?.closest('table') || document).querySelectorAll(this.sortHeaders)];
 
         this.state = {
             page: 1,
@@ -46,7 +49,10 @@ export class AjaxTable {
                 this.state.page = 1;
                 this.load();
             }, 300);
-            this.searchInput.addEventListener('input', debounced);
+            this.searchInput.addEventListener('input', () => {
+                this.cancelRequest();
+                debounced();
+            });
         }
 
         if (this.perPageInput) {
@@ -75,8 +81,17 @@ export class AjaxTable {
             });
         }
 
-        document.querySelectorAll(this.sortHeaders).forEach((header) => {
-            header.addEventListener('click', () => {
+        this.headers.forEach((header) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'inline-flex min-h-11 items-center gap-2 rounded px-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600';
+            button.append(...header.childNodes);
+            const indicator = document.createElement('span');
+            indicator.setAttribute('aria-hidden', 'true');
+            button.append(indicator);
+            header.append(button);
+            header.sortIndicator = indicator;
+            button.addEventListener('click', () => {
                 const sortBy = header.dataset.sort;
                 if (!sortBy) {
                     return;
@@ -90,9 +105,24 @@ export class AjaxTable {
                 }
 
                 this.state.page = 1;
+                this.updateSortHeaders();
                 this.load();
             });
         });
+        this.updateSortHeaders();
+    }
+
+    updateSortHeaders() {
+        this.headers.forEach((header) => {
+            const active = header.dataset.sort === this.state.sort;
+            header.setAttribute('aria-sort', active ? (this.state.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+            if (header.sortIndicator) header.sortIndicator.textContent = active ? (this.state.dir === 'asc' ? '↑' : '↓') : '↕';
+        });
+    }
+
+    cancelRequest() {
+        this.controller?.abort();
+        this.requestId += 1;
     }
 
     async load() {
@@ -100,6 +130,11 @@ export class AjaxTable {
             return;
         }
 
+        this.cancelRequest();
+        const requestId = this.requestId;
+        const controller = new AbortController();
+        this.controller = controller;
+        this.tbody.setAttribute('aria-busy', 'true');
         this.renderLoading();
 
         const params = new URLSearchParams({
@@ -120,27 +155,30 @@ export class AjaxTable {
             }
         });
 
-        const response = await fetch(`${this.endpoint}?${params.toString()}`, {
-            headers: { Accept: 'application/json' },
-        }).catch(() => null);
+        try {
+            const response = await fetch(`${this.endpoint}?${params.toString()}`, {
+                headers: { Accept: 'application/json' },
+                signal: controller.signal,
+            });
+            if (!response.ok) throw new Error('Failed to load records.');
+            const payload = await response.json();
+            if (requestId !== this.requestId) return;
+            const rows = payload.data || [];
+            const meta = this.normalizeMeta(payload.meta || {});
 
-        if (!response || !response.ok) {
-            this.renderError();
-            return;
+            if (!rows.length) {
+                this.tbody.innerHTML = `<tr><td colspan="12" class="px-4 py-8 text-center text-sm text-slate-500">${this.emptyText}</td></tr>`;
+            } else {
+                this.tbody.innerHTML = rows.map((row, index) => this.rowRenderer(row, index)).join('');
+            }
+
+            this.updatePagination(meta);
+            this.onLoaded(payload, meta);
+        } catch (error) {
+            if (requestId === this.requestId && error.name !== 'AbortError') this.renderError();
+        } finally {
+            if (requestId === this.requestId) this.tbody.setAttribute('aria-busy', 'false');
         }
-
-        const payload = await response.json();
-        const rows = payload.data || [];
-        const meta = this.normalizeMeta(payload.meta || {});
-
-        if (!rows.length) {
-            this.tbody.innerHTML = `<tr><td colspan="12" class="px-4 py-8 text-center text-sm text-slate-500">${this.emptyText}</td></tr>`;
-        } else {
-            this.tbody.innerHTML = rows.map((row, index) => this.rowRenderer(row, index)).join('');
-        }
-
-        this.updatePagination(meta);
-        this.onLoaded(payload, meta);
     }
 
     normalizeMeta(meta) {

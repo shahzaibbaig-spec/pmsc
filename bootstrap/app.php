@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\PermissionMiddleware;
+use App\Http\Middleware\CanonicalHostMiddleware;
 use App\Http\Middleware\ForcePasswordChangeMiddleware;
 use App\Http\Middleware\RoleMiddleware;
 use Illuminate\Foundation\Application;
@@ -25,6 +26,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 | Request::HEADER_X_FORWARDED_PROTO
                 | Request::HEADER_X_FORWARDED_PREFIX
         );
+
+        $middleware->append(CanonicalHostMiddleware::class);
 
         $middleware->alias([
             'role' => RoleMiddleware::class,
