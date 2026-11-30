@@ -47,8 +47,8 @@
                                     @endforelse
                                 </td>
                             @endforeach
-                            <td role="cell" data-label="Total" class="border border-slate-200 p-2 align-top">{{ $card['numericCount'] ? $card['obtained'].' / '.$card['total'] : '—' }}</td>
-                            <td role="cell" data-label="Percentage" class="border border-slate-200 p-2 align-top">{{ $card['overall'] !== null ? number_format($card['overall'], 2).'%' : '—' }}</td>
+                            <td role="cell" data-label="Total" class="border border-slate-200 p-2 align-top">{{ $card['numericCount'] ? $card['obtained'].' / '.$card['total'] : '-' }}</td>
+                            <td role="cell" data-label="Percentage" class="border border-slate-200 p-2 align-top">{{ $card['overall'] !== null ? number_format($card['overall'], 2).'%' : '-' }}</td>
                             <td role="cell" data-label="Comments" class="md:min-w-80 break-words border border-slate-200 p-2 align-top">
                                 <strong class="text-xs">{{ $card['commentLabel'] }}@if($card['commentAuthor']) · {{ $card['commentAuthor'] }}@endif</strong>
                                 <div class="whitespace-pre-line">{{ $card['comment'] }}</div>
