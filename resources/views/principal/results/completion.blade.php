@@ -102,6 +102,7 @@
             <section class="rounded-xl bg-white p-4 sm:p-5">
                 <h3 class="mb-2 font-semibold">Teacher and subject entry status</h3>
                 <p class="mb-4 text-sm text-slate-500">Complete: all eligible students entered. Incomplete: some entered. Not started: no valid entries.</p>
+                <p class="mb-4 text-sm text-slate-600">For Grades 11 and 12, Biology counts only students assigned Biology, and Computer Science counts only students assigned Computer Science. Shared subjects follow their own enrolments. Current subject-group assignments take precedence over older enrolments.</p>
                 <table class="mobile-records w-full text-left text-sm" role="table">
                     <thead><tr class="border-b"><th class="p-2" scope="col">Teacher</th><th class="p-2" scope="col">Class / Subject</th><th class="p-2" scope="col">Entered / Expected</th><th class="p-2" scope="col">Missing</th><th class="p-2" scope="col">Status</th><th class="p-2" scope="col">Last valid entry</th></tr></thead>
                     <tbody>

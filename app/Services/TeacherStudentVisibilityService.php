@@ -121,32 +121,24 @@ class TeacherStudentVisibilityService
             ->exists();
     }
 
+    /** Current matrix assignments override legacy enrolments for each student. */
+    public function resolveSubjectStudentIds(Collection $matrixRows, Collection $legacyRows, int $subjectId): Collection
+    {
+        $matrixStudentIds = $matrixRows->pluck('student_id')->unique();
+        return $matrixRows->where('subject_id', $subjectId)->pluck('student_id')
+            ->merge($legacyRows->where('subject_id', $subjectId)->whereNotIn('student_id', $matrixStudentIds)->pluck('student_id'))
+            ->map(static fn ($id): int => (int) $id)->filter(static fn (int $id): bool => $id > 0)->unique()->values();
+    }
+
     private function subjectStudentIdsForClassSession(int $classId, int $subjectId, string $session): Collection
     {
-        $fromMatrixAssignments = StudentSubjectAssignment::query()
-            ->where('class_id', $classId)
-            ->where('subject_id', $subjectId)
-            ->where('session', $session)
-            ->pluck('student_id')
-            ->map(static fn ($id): int => (int) $id)
-            ->filter(static fn (int $id): bool => $id > 0)
-            ->unique()
-            ->values();
-
-        if ($fromMatrixAssignments->isNotEmpty()) {
-            return $fromMatrixAssignments;
-        }
-
-        return StudentSubject::query()
-            ->where('subject_id', $subjectId)
-            ->where('session', $session)
-            ->whereHas('student', function ($query) use ($classId): void {
-                $query->where('class_id', $classId);
-            })
-            ->pluck('student_id')
-            ->map(static fn ($id): int => (int) $id)
-            ->filter(static fn (int $id): bool => $id > 0)
-            ->unique()
-            ->values();
+        $matrixRows = \Illuminate\Support\Facades\Schema::hasTable('student_subject_assignments')
+            ? StudentSubjectAssignment::query()->where('class_id', $classId)->where('session', $session)
+                ->get(['student_id', 'subject_id']) : collect();
+        $legacyRows = \Illuminate\Support\Facades\Schema::hasTable('student_subjects')
+            ? StudentSubject::query()->where('subject_id', $subjectId)->where('session', $session)
+                ->whereHas('student', fn ($query) => $query->where('class_id', $classId))
+                ->get(['student_id', 'subject_id']) : collect();
+        return $this->resolveSubjectStudentIds($matrixRows, $legacyRows, $subjectId);
     }
 }

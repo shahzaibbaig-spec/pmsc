@@ -34,7 +34,7 @@ class ResultCompletionService
         $rosters = $students->groupBy('class_id');
         $matrix = Schema::hasTable('student_subject_assignments')
             ? StudentSubjectAssignment::where('session', $session)->get(['student_id', 'class_id', 'subject_id'])
-                ->groupBy(fn ($item) => $item->class_id.':'.$item->subject_id) : collect();
+                ->groupBy('class_id') : collect();
         $legacy = Schema::hasTable('student_subjects')
             ? StudentSubject::where('session', $session)->whereIn('student_id', $students->pluck('id'))->get(['student_id', 'subject_id'])->groupBy('subject_id')
             : collect();
@@ -47,9 +47,11 @@ class ResultCompletionService
         $rows = $assignments->map(function ($assignment) use ($rosters, $matrix, $legacy, $exams, $marks) {
             $eligible = $rosters->get($assignment->class_id, collect())->pluck('id');
             if ($this->visibility->classRequiresSubjectFiltering($assignment->classRoom)) {
-                $subjectRoster = $matrix->get($assignment->class_id.':'.$assignment->subject_id, collect());
-                $subjectIds = $subjectRoster->isNotEmpty() ? $subjectRoster->pluck('student_id')
-                    : $legacy->get($assignment->subject_id, collect())->pluck('student_id');
+                $subjectIds = $this->visibility->resolveSubjectStudentIds(
+                    $matrix->get($assignment->class_id, collect()),
+                    $legacy->get($assignment->subject_id, collect()),
+                    (int) $assignment->subject_id
+                );
                 $eligible = $eligible->intersect($subjectIds)->unique();
             }
             $scope = $exams->get($assignment->teacher_id.':'.$assignment->class_id.':'.$assignment->subject_id, collect());
