@@ -476,6 +476,9 @@
             $menuItems[] = ['route' => 'student.kcat.assignments.index', 'label' => 'KCAT'];
         }
     }
+    if ($sidebarUser?->hasAnyRole(['Teacher', 'Principal'])) {
+        $menuItems[] = ['route' => 'ai.lesson-planner', 'label' => 'AI Lesson Planner'];
+    }
 @endphp
 
 <div class="relative z-40 lg:hidden" x-cloak x-show="sidebarOpen" aria-hidden="true">

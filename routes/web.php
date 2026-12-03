@@ -1,5 +1,7 @@
 <?php
 
+require __DIR__.'/lesson-planner.php';
+
 use App\Http\Controllers\DashboardRedirectController;
 use App\Http\Controllers\DailyDiaryAttachmentController;
 use App\Http\Controllers\Inventory\DeviceDeclarationReviewController;
