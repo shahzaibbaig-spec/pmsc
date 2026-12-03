@@ -12,9 +12,11 @@ class LessonPlannerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->withoutVite();
         config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:',
             'app.key' => 'base64:'.base64_encode(str_repeat('t', 32))]);
-        foreach (['0001_01_01_000000_create_users_table.php', '2026_03_05_093953_create_permission_tables.php'] as $file) {
+        foreach (['0001_01_01_000000_create_users_table.php', '2026_03_05_093953_create_permission_tables.php',
+            '2026_03_05_220000_create_notifications_table.php'] as $file) {
             (require database_path('migrations/'.$file))->up();
         }
         Http::preventStrayRequests();
@@ -41,7 +43,10 @@ class LessonPlannerTest extends TestCase
     {
         foreach (['Teacher', 'Principal'] as $role) {
             $this->loginAs($role);
-            $this->get('/ai-lesson-planner')->assertOk()->assertSee('Back to dashboard')->assertSee('AI Lesson');
+            $this->get('/ai-lesson-planner')->assertOk()->assertSee('Back to dashboard')->assertSee('AI Lesson')
+                ->assertSee('id="main-sidebar"', false)->assertSee('Open navigation')
+                ->assertSee('Lesson settings')->assertSee('Lesson preview')
+                ->assertSee('planner-ui.css')->assertDontSee('href="'.asset('vendor/lesson-planner/planner.css').'"', false);
         }
     }
 

@@ -1,101 +1,86 @@
 @extends('layouts.lesson-planner')
 
 @section('content')
-<section class="overflow-hidden rounded-2xl bg-[#1d8cf8] text-white">
-    <div class="grid gap-6 p-6 sm:p-8 lg:grid-cols-2 lg:items-center">
-        <div>
-            <p class="text-xs font-bold uppercase tracking-[0.2em] text-white/80">{{ config('app.name') }}</p>
-            <h1 class="mt-3 text-4xl font-extrabold leading-none sm:text-6xl">AI Lesson<br>Planner</h1>
-            <p class="mt-4 text-sm text-white/90 sm:text-base">Single lessons, PBL, custom files, quizzes, and exports.</p>
-        </div>
-    </div>
-</section>
-
-<section class="mt-6 grid gap-6 lg:grid-cols-3">
-    <article class="hol-panel lg:col-span-1">
-        <div id="planner-alert" class="hidden rounded-xl border px-4 py-3 text-sm"></div>
-        <div class="mt-2 grid grid-cols-3 gap-2 rounded-xl bg-[#efefe7] p-1">
-            <button id="tab-single" class="planner-tab rounded-lg bg-white px-2 py-2 text-xs font-bold uppercase shadow">Single</button>
-            <button id="tab-pbl" class="planner-tab rounded-lg px-2 py-2 text-xs font-bold uppercase text-slate-600">PBL</button>
-            <button id="tab-custom" class="planner-tab rounded-lg px-2 py-2 text-xs font-bold uppercase text-slate-600">Custom</button>
+<section class="planner-workspace">
+    <article class="hol-panel planner-settings">
+        <h2 class="text-lg font-semibold text-slate-900">Lesson settings</h2>
+        <p class="mt-1 text-sm text-slate-500">Choose a format, then add your lesson details.</p>
+        <div id="planner-alert" role="status" aria-live="polite" class="hidden rounded-xl border px-4 py-3 text-sm"></div>
+        <div class="planner-formats" role="group" aria-label="Lesson format">
+            <button id="tab-single" class="planner-tab rounded-lg bg-white px-2 py-2 text-xs font-bold uppercase shadow">Single lesson</button>
+            <button id="tab-pbl" class="planner-tab rounded-lg px-2 py-2 text-xs font-bold uppercase text-slate-600">PBL project</button>
+            <button id="tab-custom" class="planner-tab rounded-lg px-2 py-2 text-xs font-bold uppercase text-slate-600">Custom files</button>
         </div>
         <form id="planner-form" class="mt-4 space-y-4">
             @csrf
             <input id="plan_type" type="hidden" value="single">
             <div>
-                <label class="hol-label">Grade</label>
-                <select id="grade" class="hol-input" required></select>
+                <label for="grade" class="hol-label">Grade</label><select id="grade" class="hol-input" required></select>
             </div>
             <div id="single-fields" class="space-y-4">
                 <div>
-                    <label class="hol-label">Subject</label>
-                    <select id="subject" class="hol-input"></select>
+                    <label for="subject" class="hol-label">Subject</label><select id="subject" class="hol-input"></select>
                 </div>
                 <div>
-                    <label class="hol-label">Topic</label>
-                    <select id="topic" class="hol-input"></select>
+                    <label for="topic" class="hol-label">Topic</label><select id="topic" class="hol-input"></select>
                 </div>
                 <div id="topic-other-wrap" class="hidden">
-                    <label class="hol-label">Custom Topic</label>
-                    <input id="topic_other" class="hol-input" placeholder="Enter your own topic">
+                    <label for="topic_other" class="hol-label">Custom Topic</label><input id="topic_other" class="hol-input" placeholder="Enter your own topic">
                 </div>
             </div>
             <div id="pbl-fields" class="hidden space-y-4">
-                <div><label class="hol-label">PBL Theme</label><input id="pbl_theme" class="hol-input"></div>
+                <div><label for="pbl_theme" class="hol-label">PBL Theme</label><input id="pbl_theme" class="hol-input"></div>
                 <div>
-                    <label class="hol-label">Integrated Subjects</label>
-                    <select id="pbl_subjects" multiple class="hol-input min-h-[120px]">
+                    <label for="pbl_subjects" class="hol-label">Integrated Subjects</label><select id="pbl_subjects" multiple class="hol-input min-h-[120px]">
                         <option>Science</option><option>Mathematics</option><option>English</option><option>Computer Studies</option><option>Social Studies</option>
                     </select>
                 </div>
             </div>
             <div id="custom-fields" class="hidden space-y-3">
-                <div><label class="hol-label">Upload Files</label><input id="custom_files" type="file" multiple accept=".txt,.md,.csv,image/*" class="hol-input"></div>
+                <div><label for="custom_files" class="hol-label">Upload Files</label><input id="custom_files" type="file" multiple accept=".txt,.md,.csv,image/*" class="hol-input"></div>
                 <ul id="file-list" class="space-y-1 text-xs text-slate-700"></ul>
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="hol-label">Duration</label>
-                    <select id="duration" class="hol-input"></select>
+                    <label for="duration" class="hol-label">Duration</label><select id="duration" class="hol-input"></select>
                 </div>
                 <div>
-                    <label class="hol-label">Language</label>
-                    <select id="language" class="hol-input"></select>
+                    <label for="language" class="hol-label">Language</label><select id="language" class="hol-input"></select>
                 </div>
             </div>
-            <div><label class="hol-label">Objectives (Optional)</label><textarea id="objectives" class="hol-input min-h-24"></textarea></div>
+            <div><label for="objectives" class="hol-label">Objectives (Optional)</label><textarea id="objectives" class="hol-input min-h-24"></textarea></div>
             <button id="generate-btn" class="hol-btn-primary w-full">Generate Plan</button>
         </form>
-        <div class="mt-5 border-t border-black/10 pt-4">
-            <h3 class="text-sm font-extrabold uppercase">History</h3>
+        <div class="mt-5 border-t border-slate-200 pt-4">
+            <h3 class="text-sm font-semibold uppercase">History</h3>
             <p class="text-xs text-slate-500">Your last 12 plans in this browser. History is not saved to the server.</p>
             <div id="history-list" class="mt-2 space-y-2"></div>
         </div>
     </article>
 
-    <article class="hol-panel lg:col-span-2">
+    <article class="hol-panel planner-results">
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="text-2xl font-extrabold">Output</h2>
-            <div class="flex gap-2">
-                <button id="copy-btn" class="hidden rounded-lg bg-[#1d8cf8] px-3 py-2 text-xs font-bold uppercase text-white">Copy</button>
-                <button id="word-btn" class="hidden rounded-lg bg-[#1d8cf8] px-3 py-2 text-xs font-bold uppercase text-white">Word</button>
-                <button id="pdf-btn" class="hidden rounded-lg border border-black/15 bg-white px-3 py-2 text-xs font-bold uppercase">PDF</button>
+            <h2 class="text-2xl font-semibold">Lesson preview</h2>
+            <div class="flex flex-wrap gap-2">
+                <button id="copy-btn" class="hidden rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold uppercase text-white">Copy</button>
+                <button id="word-btn" class="hidden rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold uppercase text-white">Word</button>
+                <button id="pdf-btn" class="hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold uppercase">PDF</button>
             </div>
         </div>
-        <div id="loading" class="mt-4 hidden rounded-xl bg-[#efefe7] px-4 py-3 text-sm">Generating...</div>
-        <div id="plan-output" class="hol-plan-output mt-4 hidden max-h-[520px] overflow-auto rounded-xl border border-black/10 bg-white p-4 text-sm"></div>
-        <div id="empty" class="mt-4 rounded-xl border border-dashed border-black/20 bg-[#efefe7] p-6 text-sm">No plan generated yet.</div>
+        <div id="loading" class="mt-4 hidden rounded-xl bg-slate-50 px-4 py-3 text-sm">Generating...</div>
+        <div id="plan-output" class="hol-plan-output mt-4 hidden max-h-[520px] overflow-auto rounded-xl border border-slate-200 bg-white p-4 text-sm"></div>
+        <div id="empty" class="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-sm">Your lesson will appear here. Choose your settings and select Generate Plan to get started.</div>
 
         <div id="tools" class="mt-6 hidden space-y-6">
-            <section class="rounded-xl border border-black/10 p-4">
+            <section class="rounded-xl border border-slate-200 p-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                    <h3 class="text-lg font-extrabold">Quiz Generator</h3>
-                    <div class="flex gap-2">
-                        <select id="quiz_type" class="hol-input py-2"></select>
+                    <h3 class="text-lg font-semibold">Quiz Generator</h3>
+                    <div class="flex flex-wrap gap-2">
+                        <select id="quiz_type" aria-label="Quiz type" class="hol-input py-2"></select>
                         <button id="quiz-btn" class="hol-btn-secondary">Generate Quiz</button>
                     </div>
                 </div>
-                <pre id="quiz-output" class="mt-3 hidden max-h-[260px] overflow-auto whitespace-pre-wrap rounded-xl border border-black/10 bg-[#f8fafc] p-4 text-sm"></pre>
+                <pre id="quiz-output" class="mt-3 hidden max-h-[260px] overflow-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-[#f8fafc] p-4 text-sm"></pre>
             </section>
 
         </div>
@@ -235,7 +220,8 @@
         ui.custom.classList.toggle('hidden', t !== 'custom');
         refreshDurationOptions();
         [['tab-single', 'single'], ['tab-pbl', 'pbl'], ['tab-custom', 'custom']].forEach(([id, v]) => {
-            $(id).className = 'planner-tab rounded-lg px-2 py-2 text-xs font-bold uppercase ' + (v === t ? 'bg-white text-black shadow' : 'text-slate-600');
+            $(id).className = 'planner-tab';
+            $(id).setAttribute('aria-pressed', String(v === t));
         });
     };
 
@@ -278,7 +264,7 @@
     const renderHistory = () => {
         ui.history.innerHTML = '';
         if (!S.history.length) { ui.history.innerHTML = '<p class="text-xs text-slate-500">No history yet.</p>'; return; }
-        S.history.forEach((h) => { const b = document.createElement('button'); b.className = 'w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-left text-xs text-slate-700'; b.textContent = h.meta.type + ' | ' + h.meta.grade + ' | ' + new Date(h.id).toLocaleString(); b.onclick = () => showPlan(h.plan); ui.history.appendChild(b); });
+        S.history.forEach((h) => { const b = document.createElement('button'); b.className = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs text-slate-700'; b.textContent = h.meta.type + ' | ' + h.meta.grade + ' | ' + new Date(h.id).toLocaleString(); b.onclick = () => showPlan(h.plan); ui.history.appendChild(b); });
     };
 
     const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(); f.type.startsWith('image/') ? r.readAsDataURL(f) : r.readAsText(f); });
