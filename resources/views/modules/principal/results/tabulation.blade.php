@@ -59,11 +59,20 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="flex items-end gap-2 md:col-span-2">
+                <div>
+                    <label for="exam_type" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Exam Type</label>
+                    <select id="exam_type" name="exam_type" class="block min-h-11 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <option value="">Automatic selection</option>
+                        @foreach(\App\Modules\Exams\Enums\ExamType::options() as $examType)
+                            <option value="{{ $examType['value'] }}" @selected(($filters['exam_type'] ?? '') === $examType['value'])>{{ $examType['label'] }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="flex flex-wrap items-end gap-2">
                     <x-ui.button type="submit">Apply Filters</x-ui.button>
                     @if($report)
                         <a
-                            href="{{ route('reports.pdf.tabulation', ['class_id' => $filters['class_id'], 'session' => $filters['session']]) }}"
+                            href="{{ route('reports.pdf.tabulation', ['class_id' => $filters['class_id'], 'session' => $filters['session'], 'exam_type' => $report['exam']['exam_type']]) }}"
                             target="_blank"
                             class="inline-flex min-h-11 items-center rounded-xl border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
                         >

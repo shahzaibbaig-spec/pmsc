@@ -8,6 +8,8 @@ use App\Models\SchoolClass;
 use App\Modules\Fees\Services\FeeDefaulterService;
 use App\Modules\Reports\Services\ReportService;
 use App\Modules\Results\Services\ResultSheetService;
+use App\Modules\Exams\Enums\ExamType;
+use Illuminate\Validation\Rule;
 use App\Services\SectionHeadAssignmentService;
 use App\Services\TeacherRankingService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -147,10 +149,11 @@ class ResultSheetController extends Controller
         $validated = $request->validate([
             'class_id' => ['required', 'integer', 'exists:school_classes,id'],
             'session' => ['required', 'string', 'max:20'],
+            'exam_type' => ['nullable', Rule::enum(ExamType::class)],
         ]);
 
         try {
-            $report = $this->generateReport((int) $validated['class_id'], (string) $validated['session']);
+            $report = $this->generateReport((int) $validated['class_id'], (string) $validated['session'], $validated['exam_type'] ?? null);
         } catch (RuntimeException $exception) {
             return response($exception->getMessage(), 422);
         }
@@ -174,6 +177,9 @@ class ResultSheetController extends Controller
      */
     private function buildReportPayload(Request $request): array
     {
+        $validated = $request->validate([
+            'exam_type' => ['nullable', Rule::enum(ExamType::class)],
+        ]);
         $classes = $this->classes();
         $sessions = $this->sessionOptions();
 
@@ -190,6 +196,7 @@ class ResultSheetController extends Controller
         $filters = [
             'class_id' => $classId > 0 ? $classId : '',
             'session' => $session,
+            'exam_type' => $validated['exam_type'] ?? null,
         ];
 
         if ($classId <= 0 || trim($session) === '') {
@@ -197,7 +204,7 @@ class ResultSheetController extends Controller
         }
 
         try {
-            $report = $this->generateReport($classId, $session);
+            $report = $this->generateReport($classId, $session, $filters['exam_type']);
         } catch (RuntimeException $exception) {
             return [$filters, null, $exception->getMessage()];
         }
@@ -223,7 +230,7 @@ class ResultSheetController extends Controller
      *   }
      * }
      */
-    private function generateReport(int $classId, string $session): array
+    private function generateReport(int $classId, string $session, ?string $examType = null): array
     {
         $resolvedSession = trim($session);
         $this->feeDefaulterService->processSession($resolvedSession);
@@ -247,7 +254,7 @@ class ResultSheetController extends Controller
             ));
         }
 
-        return $this->resultSheetService->classSheet($classId, $resolvedSession);
+        return $this->resultSheetService->classSheet($classId, $resolvedSession, $examType);
     }
 
     private function classes()

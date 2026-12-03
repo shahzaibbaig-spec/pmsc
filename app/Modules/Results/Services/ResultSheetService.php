@@ -41,7 +41,7 @@ class ResultSheetService
      *   }
      * }
      */
-    public function classSheet(int $classId, string $session): array
+    public function classSheet(int $classId, string $session, ?string $examType = null): array
     {
         $classRoom = SchoolClass::query()
             ->find($classId, ['id', 'name', 'section']);
@@ -50,7 +50,7 @@ class ResultSheetService
             throw new RuntimeException('Class not found.');
         }
 
-        $examScope = $this->resolveExamScope($classId, $session);
+        $examScope = $this->resolveExamScope($classId, $session, $examType);
         $resolvedExamType = $examScope['exam_type'];
         $resolvedExamLabel = $examScope['exam_label'];
 
@@ -212,7 +212,7 @@ class ResultSheetService
     /**
      * @return array{exam_type:string,exam_label:?string}
      */
-    private function resolveExamScope(int $classId, string $session): array
+    private function resolveExamScope(int $classId, string $session, ?string $requestedType = null): array
     {
         $availableTypes = Exam::query()
             ->where('class_id', $classId)
@@ -226,6 +226,10 @@ class ResultSheetService
             throw new RuntimeException('No exam data found for selected class and session.');
         }
 
+        if ($requestedType !== null && ! $availableTypes->contains($requestedType)) {
+            throw new RuntimeException('No exam data found for selected exam type, class and session.');
+        }
+
         $priority = [
             ExamType::FinalTerm->value => 4,
             ExamType::FirstTerm->value => 3,
@@ -233,7 +237,7 @@ class ResultSheetService
             ExamType::ClassTest->value => 1,
         ];
 
-        $examType = (string) $availableTypes
+        $examType = $requestedType ?? (string) $availableTypes
             ->sortByDesc(fn (string $type): int => $priority[$type] ?? 0)
             ->first();
 
