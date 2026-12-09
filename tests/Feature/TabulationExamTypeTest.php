@@ -69,4 +69,25 @@ class TabulationExamTypeTest extends TestCase
         $this->expectExceptionMessage('No exam data found for selected exam type');
         app(ResultSheetService::class)->classSheet(1, '2026-2027', 'first_term');
     }
+
+    public function test_tabulation_generates_each_selected_class_for_the_selected_exam_type(): void
+    {
+        DB::table('school_classes')->insert(['id' => 2, 'name' => '9']);
+        $this->mock(\App\Modules\Fees\Services\FeeDefaulterService::class, function ($mock) {
+            $mock->shouldReceive('processSession')->twice()->with('2026-2027');
+            $mock->shouldReceive('blockedStudentsForClass')->twice()->andReturn(collect());
+        });
+        $service = $this->mock(ResultSheetService::class);
+        foreach ([1, 2] as $id) {
+            $service->shouldReceive('classSheet')->once()->with($id, '2026-2027', 'first_term')
+                ->andReturn(['class' => ['id' => $id]]);
+        }
+        $request = \Illuminate\Http\Request::create('/principal/results/tabulation', 'GET', [
+            'class_ids' => [1, 2], 'session' => '2026-2027', 'exam_type' => 'first_term',
+        ]);
+        $data = app(\App\Modules\Results\Controllers\ResultSheetController::class)->tabulation($request)->getData();
+        $this->assertSame([1, 2], $data['filters']['class_ids']);
+        $this->assertCount(2, $data['reports']);
+        $this->assertSame('', $data['errorMessage']);
+    }
 }

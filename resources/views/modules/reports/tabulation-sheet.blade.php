@@ -18,6 +18,8 @@
     </style>
 </head>
 <body>
+    @foreach($reports as $report)
+    <div @if (! $loop->first) style="page-break-before: always;" @endif>
     @php
         $usesGradeSystem = (bool) ($report['uses_grade_system'] ?? false);
     @endphp
@@ -97,5 +99,7 @@
             @endforeach
         </tbody>
     </table>
+    </div>
+    @endforeach
 </body>
 </html>

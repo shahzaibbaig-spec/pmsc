@@ -3,7 +3,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-xl font-semibold text-slate-900">Tabulation Sheet</h2>
-                <p class="mt-1 text-sm text-slate-500">Subject-wise result summary for all students in class.</p>
+                <p class="mt-1 text-sm text-slate-500">Subject-wise result summaries for the selected classes.</p>
             </div>
             <a
                 href="{{ route('principal.results.gazette', ['class_id' => $filters['class_id'], 'session' => $filters['session']]) }}"
@@ -30,19 +30,21 @@
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <form method="GET" action="{{ route('principal.results.tabulation') }}" class="grid grid-cols-1 gap-4 md:grid-cols-4">
                 <div>
-                    <label for="class_id" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Class</label>
-                    <select
-                        id="class_id"
-                        name="class_id"
-                        required
-                        class="block min-h-11 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                    >
-                        @foreach($classes as $classRoom)
-                            <option value="{{ $classRoom->id }}" @selected((string) $filters['class_id'] === (string) $classRoom->id)>
-                                {{ trim($classRoom->name.' '.($classRoom->section ?? '')) }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <fieldset>
+                        <legend class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Classes</legend>
+                        <input type="hidden" name="class_ids" value="">
+                        <div class="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-slate-300 p-3">
+                            @foreach($classes as $classRoom)
+                                <label class="flex items-center gap-2 text-sm text-slate-700">
+                                    <input type="checkbox" name="class_ids[]" value="{{ $classRoom->id }}"
+                                        @checked(in_array((int) $classRoom->id, $filters['class_ids'], true))
+                                        class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                    {{ trim($classRoom->name.' '.($classRoom->section ?? '')) }}
+                                </label>
+                            @endforeach
+                        </div>
+                        <p class="mt-1 text-xs text-slate-500">Select one or more classes.</p>
+                    </fieldset>
                 </div>
                 <div>
                     <label for="session" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Exam Session</label>
@@ -69,10 +71,10 @@
                     </select>
                 </div>
                 <div class="flex flex-wrap items-end gap-2">
-                    <x-ui.button type="submit">Apply Filters</x-ui.button>
-                    @if($report)
+                    <x-ui.button type="submit">Generate Tabulation Sheets</x-ui.button>
+                    @if($reports && ! $errorMessage)
                         <a
-                            href="{{ route('reports.pdf.tabulation', ['class_id' => $filters['class_id'], 'session' => $filters['session'], 'exam_type' => $report['exam']['exam_type']]) }}"
+                            href="{{ route('reports.pdf.tabulation', ['class_ids' => $filters['class_ids'], 'session' => $filters['session'], 'exam_type' => $filters['exam_type']]) }}"
                             target="_blank"
                             class="inline-flex min-h-11 items-center rounded-xl border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
                         >
@@ -80,10 +82,13 @@
                         </a>
                     @endif
                 </div>
+                @error('class_ids')
+                    <p class="text-sm text-rose-700">{{ $message }}</p>
+                @enderror
             </form>
         </section>
 
-        @if($report)
+        @foreach($reports as $report)
             @php
                 $usesGradeSystem = (bool) ($report['uses_grade_system'] ?? false);
             @endphp
@@ -181,6 +186,6 @@
                     </table>
                 </div>
             </section>
-        @endif
+        @endforeach
     </div>
 </x-app-layout>

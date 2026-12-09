@@ -106,14 +106,14 @@ class ResultSheetController extends Controller
 
     public function tabulation(Request $request): View
     {
-        [$filters, $report, $error] = $this->buildReportPayload($request);
+        [$filters, $reports, $errors] = $this->buildTabulationPayload($request);
 
         return view('modules.principal.results.tabulation', [
             'classes' => $this->classes(),
             'sessions' => $this->sessionOptions(),
             'filters' => $filters,
-            'report' => $report,
-            'errorMessage' => $error,
+            'reports' => $reports,
+            'errorMessage' => implode(' ', $errors),
         ]);
     }
 
@@ -146,30 +146,56 @@ class ResultSheetController extends Controller
 
     public function tabulationPdf(Request $request): Response
     {
-        $validated = $request->validate([
-            'class_id' => ['required', 'integer', 'exists:school_classes,id'],
-            'session' => ['required', 'string', 'max:20'],
-            'exam_type' => ['nullable', Rule::enum(ExamType::class)],
-        ]);
-
-        try {
-            $report = $this->generateReport((int) $validated['class_id'], (string) $validated['session'], $validated['exam_type'] ?? null);
-        } catch (RuntimeException $exception) {
-            return response($exception->getMessage(), 422);
+        [$filters, $reports, $errors] = $this->buildTabulationPayload($request);
+        if ($errors || ! $reports) {
+            return response(implode(' ', $errors) ?: 'Select at least one class.', 422);
         }
 
         $pdf = Pdf::loadView('modules.reports.tabulation-sheet', [
             'school' => $this->reportService->schoolMeta(),
-            'report' => $report,
+            'reports' => $reports,
         ])->setPaper('a4', 'landscape');
 
         $filename = sprintf(
-            'tabulation_sheet_class_%d_%s.pdf',
-            (int) $validated['class_id'],
-            str_replace('/', '-', (string) $validated['session'])
+            'tabulation_sheet_classes_%s_%s.pdf',
+            implode('-', $filters['class_ids']),
+            str_replace('/', '-', $filters['session'])
         );
 
         return $pdf->stream($filename);
+    }
+
+    private function buildTabulationPayload(Request $request): array
+    {
+        $validated = $request->validate([
+            'class_id' => ['nullable', 'integer', 'exists:school_classes,id'],
+            'class_ids' => ['sometimes', 'required', 'array', 'min:1'],
+            'class_ids.*' => ['required', 'integer', 'distinct', 'exists:school_classes,id'],
+            'session' => ['nullable', 'string', 'max:20'],
+            'exam_type' => ['nullable', Rule::enum(ExamType::class)],
+        ]);
+        $classes = $this->classes();
+        $classIds = array_map('intval', $validated['class_ids'] ?? array_filter([
+            $validated['class_id'] ?? $classes->first()?->id,
+        ]));
+        $filters = [
+            'class_ids' => $classIds,
+            'class_id' => $classIds[0] ?? '',
+            'session' => trim($validated['session'] ?? $this->sessionOptions()[1]),
+            'exam_type' => $validated['exam_type'] ?? null,
+        ];
+        $reports = [];
+        $errors = [];
+        foreach ($classIds as $classId) {
+            try {
+                $reports[] = $this->generateReport($classId, $filters['session'], $filters['exam_type']);
+            } catch (RuntimeException $exception) {
+                $classRoom = $classes->firstWhere('id', $classId);
+                $errors[] = trim($classRoom->name.' '.($classRoom->section ?? '')).': '.$exception->getMessage();
+            }
+        }
+
+        return [$filters, $reports, $errors];
     }
 
     /**
