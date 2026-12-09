@@ -72,15 +72,6 @@
                 </div>
                 <div class="flex flex-wrap items-end gap-2">
                     <x-ui.button type="submit">Generate Tabulation Sheets</x-ui.button>
-                    @if($reports && ! $errorMessage)
-                        <a
-                            href="{{ route('reports.pdf.tabulation', ['class_ids' => $filters['class_ids'], 'session' => $filters['session'], 'exam_type' => $filters['exam_type']]) }}"
-                            target="_blank"
-                            class="inline-flex min-h-11 items-center rounded-xl border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
-                        >
-                            Export Tabulation PDF
-                        </a>
-                    @endif
                 </div>
                 @error('class_ids')
                     <p class="text-sm text-rose-700">{{ $message }}</p>
@@ -88,7 +79,25 @@
             </form>
         </section>
 
+        @if($reports)
+            <div class="tabulation-actions flex flex-wrap items-center gap-3">
+                <button type="button" onclick="window.print()" class="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                    Print Tabulation Sheets
+                </button>
+                @if(! $errorMessage)
+                    <a href="{{ route('reports.pdf.tabulation', ['class_ids' => $filters['class_ids'], 'session' => $filters['session'], 'exam_type' => $filters['exam_type'], 'download' => 1]) }}"
+                        class="inline-flex min-h-11 items-center rounded-xl border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100">
+                        Save PDF
+                    </a>
+                @endif
+                <p class="text-sm text-slate-500">Print the generated sheets or save them as a PDF.</p>
+            </div>
+        @endif
+
+        <div class="tabulation-reports space-y-6">
         @foreach($reports as $report)
+            <div class="tabulation-class-sheet space-y-4">
+            <h3 class="text-lg font-semibold text-slate-900">Tabulation Sheet — {{ $report['class']['name'] }}</h3>
             @php
                 $usesGradeSystem = (bool) ($report['uses_grade_system'] ?? false);
             @endphp
@@ -186,6 +195,25 @@
                     </table>
                 </div>
             </section>
+            </div>
         @endforeach
+        </div>
     </div>
+    <style>
+        @media print {
+            @page { size: A4 landscape; margin: 10mm; }
+            body * { visibility: hidden; }
+            .tabulation-reports, .tabulation-reports * { visibility: visible; }
+            .tabulation-reports { position: absolute; left: 0; top: 0; width: 100%; margin: 0 !important; }
+            .tabulation-class-sheet + .tabulation-class-sheet { break-before: page; margin-top: 0 !important; }
+            .tabulation-reports section, .tabulation-reports article { box-shadow: none; border-radius: 0; }
+            .tabulation-reports .overflow-x-auto { overflow: visible; }
+            .tabulation-reports section.grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+            .tabulation-reports article { padding: 6px; }
+            .tabulation-reports table { width: 100%; min-width: 0; border-collapse: collapse; }
+            .tabulation-reports th, .tabulation-reports td { padding: 4px; font-size: 9px; border: 1px solid #cbd5e1; }
+            .tabulation-reports thead { display: table-header-group; }
+            .tabulation-reports tr { break-inside: avoid; }
+        }
+    </style>
 </x-app-layout>

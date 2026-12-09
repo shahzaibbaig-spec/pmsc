@@ -162,7 +162,9 @@ class ResultSheetController extends Controller
             str_replace('/', '-', $filters['session'])
         );
 
-        return $pdf->stream($filename);
+        return $request->boolean('download')
+            ? $pdf->download($filename)
+            : $pdf->stream($filename);
     }
 
     private function buildTabulationPayload(Request $request): array
