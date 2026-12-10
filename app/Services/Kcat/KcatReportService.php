@@ -35,6 +35,7 @@ class KcatReportService
             'recommendations' => $recommendations,
             'final_stream' => $finalStream,
             'final_summary' => $finalSummary,
+            'evidence' => app(KcatSupportingEvidenceService::class)->forAttempt($attempt),
         ];
     }
 

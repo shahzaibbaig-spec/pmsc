@@ -1,0 +1,72 @@
+KCAT recommendation logic v2.0 - KORT school
+Prepared 10 December 2026
+
+STATUS
+The workspace implementation and focused tests are complete. The configured
+local database has no KCAT tables. The accompanying methodology PDF accurately
+states that no live KORT results have been recalculated. It must not be presented
+as an actual before/after student-results analysis until the live command runs.
+
+DEPLOYMENT
+Deploy only the application files in the package to the KORT installation.
+Preserve a copy of each replaced live file outside the public web directory.
+The package is relative to the Laravel project root (public_html/kortedu).
+It includes complete files, so compare local-only and live-only changes before
+replacing an existing file. No migrations, seeds, question
+bank changes, package installs, or frontend build are needed.
+
+From the confirmed KORT project directory, use its usual PHP CLI executable:
+
+  php artisan view:clear
+  php artisan kcat:refresh-recommendations
+
+The preview writes rollback.json, comparison.json, summary.json, an HTML copy,
+and KCAT-Results-Logic.pdf to a unique directory under:
+
+  storage/app/private/kcat-review/
+
+Review the preview and confirm it contains the expected KORT completed attempts.
+Then apply the already authorized recalculation:
+
+  php artisan kcat:refresh-recommendations --apply
+
+The apply run makes its own pre-update snapshot and writes its own audit files.
+It refreshes only submitted/reviewed attempts. In-progress tests and question
+banks are unchanged. Future submissions use v2 automatically. The original
+answers, section scores, overall percentages, notes and counselor overrides
+are preserved. Historic text already appended to career-profile notes remains
+an original historical narrative, rather than being silently rewritten.
+
+VERIFY
+Check the apply summary and at least a tied profile, an engineering profile,
+and a medical-leading profile when those profiles exist in the real data.
+Do not expect every sample type to exist or force the data to produce one.
+Open counselor, principal, student and staff print views. Confirm named leading
+streams, explicit close alternatives, career examples and the evidence panel
+on staff reports. Confirm counselor overrides remain the displayed final choice.
+Retrieve the apply run's PDF and comparison privately; do not publish student
+records or rollback snapshots to public web storage.
+
+ROLLBACK
+First restore the backed-up application files. To restore recommendations,
+use that apply run's rollback.json, which contains attempt IDs, prior
+recommended_stream, recommendation_summary and updated_at values plus the full
+prior recommendation rows. In a database transaction, replace only the affected
+attempts' stream recommendation rows and those three attempt fields from the
+snapshot. Do not replace unrelated attempts, notes, answers, scores or overrides.
+Do not restore over newer counselor changes without review.
+
+VALIDATION
+The new focused tests use a separate SQLite in-memory connection and fixtures.
+Run tests only on an isolated test database; this repository's phpunit.xml does
+not select one by default. For example, set DB_CONNECTION=sqlite and
+DB_DATABASE=:memory: in the test process, then run:
+
+  php vendor/phpunit/phpunit/phpunit tests/Unit/KcatStreamPredictionServiceTest.php tests/Feature/KcatRecommendationRefreshTest.php
+
+MODEL LIMITS
+Medical weights are provisional school counseling rules (30/25/35/10), not
+empirically validated career suitability weights. Science results and interests
+are reviewed separately rather than converted from free text into bonuses.
+Missing supporting data is marked unverified. Close scores remain uncertain.
+The accompanying PDF gives the full formula, examples, bands and limitations.

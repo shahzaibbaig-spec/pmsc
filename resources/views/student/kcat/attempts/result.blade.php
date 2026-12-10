@@ -7,15 +7,22 @@
             <p class="mt-2 text-sm text-slate-600">Your KCAT has been submitted. Detailed interpretation will be reviewed by the Career Counselor.</p>
             <p class="mt-2 text-xs font-semibold uppercase tracking-wide text-blue-700">{{ $attempt->is_adaptive ? 'Adaptive Test' : 'Fixed Test' }}</p>
             @if ($attempt->recommended_stream)
-                <p class="mt-1 text-sm text-slate-700">Current top stream match: <span class="font-semibold">{{ $attempt->counselor_override_stream ?: $attempt->recommended_stream }}</span></p>
+                <p class="mt-1 text-sm text-slate-700">Suggested direction (provisional): <span class="font-semibold">{{ $attempt->counselor_override_stream ?: $attempt->recommended_stream }}</span></p>
             @endif
         </section>
+        @if ($attempt->streamRecommendations->isEmpty())
+            <p class="text-sm text-slate-700">{{ $attempt->recommendation_summary }}</p>
+        @endif
         @if ($attempt->streamRecommendations->isNotEmpty())
             <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h3 class="font-semibold text-slate-900">Top Stream Matches</h3>
+                <h3 class="font-semibold text-slate-900">Leading Stream and Alternatives</h3>
                 <div class="mt-3 space-y-2">
                     @foreach ($attempt->streamRecommendations->take(3) as $recommendation)
-                        <p class="text-sm text-slate-700">{{ $recommendation->rank }}. {{ $recommendation->stream_name }} ({{ $recommendation->match_score }}%)</p>
+                        <article class="rounded-xl border border-slate-200 p-4">
+                            <p class="font-semibold text-slate-900">{{ $recommendation->rank === 1 ? 'Leading stream (provisional)' : 'Alternative '.$recommendation->rank }}: {{ $recommendation->stream_name }}</p>
+                            <p class="text-sm text-slate-700">Reasoning match: {{ $recommendation->match_score }}%</p>
+                            <p class="mt-2 text-sm text-slate-600">{{ $recommendation->reasoning_summary }}</p>
+                        </article>
                     @endforeach
                 </div>
             </section>

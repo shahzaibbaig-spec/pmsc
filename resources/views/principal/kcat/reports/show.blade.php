@@ -15,7 +15,7 @@
         <section class="grid grid-cols-1 gap-4 md:grid-cols-4">
             <article class="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-blue-700">Score</p><p class="mt-2 text-2xl font-semibold">{{ $attempt->percentage ?? 0 }}%</p></article>
             <article class="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-blue-700">Band</p><p class="mt-2 text-2xl font-semibold">{{ str_replace('_', ' ', $attempt->band ?? '-') }}</p></article>
-            <article class="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-blue-700">Final Stream</p><p class="mt-2 text-lg font-semibold">{{ $report['final_stream'] ?? '-' }}</p></article>
+            <article class="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-blue-700">Suggested Direction</p><p class="mt-2 text-lg font-semibold">{{ $report['final_stream'] ?? '-' }}</p></article>
             <article class="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-blue-700">Mode</p><p class="mt-2 text-lg font-semibold">{{ $attempt->is_adaptive ? 'Adaptive' : 'Fixed' }}</p></article>
         </section>
         <section class="grid grid-cols-1 gap-4 md:grid-cols-4">
@@ -24,13 +24,14 @@
             @endforeach
         </section>
         <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h3 class="font-semibold text-slate-900">Top Recommendations</h3>
+            <h3 class="font-semibold text-slate-900">Leading Stream and Alternatives</h3>
             <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
                 @forelse ($report['recommendations'] as $recommendation)
                     <article class="rounded-xl border border-slate-200 p-4 {{ $recommendation->rank === 1 ? 'bg-blue-50' : 'bg-white' }}">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-blue-700">Rank {{ $recommendation->rank }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-blue-700">{{ $recommendation->rank === 1 ? 'Leading stream (provisional)' : 'Alternative '.$recommendation->rank }}</p>
                         <p class="mt-1 text-sm font-semibold text-slate-900">{{ $recommendation->stream_name }}</p>
-                        <p class="text-xs text-slate-600">Match {{ $recommendation->match_score }}% | {{ str_replace('_', ' ', $recommendation->confidence_band ?? '-') }}</p>
+                        <p class="text-xs text-slate-600">Reasoning match {{ $recommendation->match_score }}% | Score band: {{ str_replace('_', ' ', $recommendation->confidence_band ?? '-') }}</p>
+                        <p class="mt-2 text-xs text-slate-600">{{ $recommendation->reasoning_summary }}</p>
                     </article>
                 @empty
                     <p class="text-sm text-slate-500">No recommendations available.</p>
@@ -47,5 +48,6 @@
             <h3 class="font-semibold text-slate-900">Counselor Summary</h3>
             <p class="mt-2 whitespace-pre-line text-sm text-slate-700">{{ $report['note']?->counselor_recommendation ?? $report['final_summary'] }}</p>
         </section>
+        @include('career-counselor.kcat.reports.evidence')
     </div>
 </x-app-layout>

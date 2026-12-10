@@ -9,12 +9,15 @@ use Illuminate\Support\Facades\DB;
 
 class KcatStreamPredictionService
 {
-    private const STREAM_WEIGHTS = [
+    public const LOGIC_VERSION = '2.0';
+    public const CLOSE_MARGIN = 5.0;
+    // Provisional counseling weights, not a validated career prediction model.
+    public const STREAM_WEIGHTS = [
         'Pre-Medical' => [
-            'verbal_reasoning' => 25,
+            'verbal_reasoning' => 30,
             'quantitative_reasoning' => 25,
-            'non_verbal_reasoning' => 25,
-            'spatial_reasoning' => 25,
+            'non_verbal_reasoning' => 35,
+            'spatial_reasoning' => 10,
         ],
         'Pre-Engineering' => [
             'verbal_reasoning' => 10,
@@ -60,10 +63,26 @@ class KcatStreamPredictionService
         ],
     ];
 
+    public const CAREERS = [
+        'Pre-Medical' => 'Doctor, dentist, nurse, pharmacist, physiotherapist, medical laboratory professional',
+        'Pre-Engineering' => 'Civil, mechanical, electrical or chemical engineer',
+        'Computer Science' => 'Software engineer, data analyst, cybersecurity professional',
+        'Commerce / Business' => 'Accountant, business manager, entrepreneur',
+        'Law / Civil Services' => 'Lawyer, policy analyst, civil servant',
+        'Teaching / Humanities' => 'Teacher, researcher, social worker',
+        'Arts / Media' => 'Designer, journalist, animator',
+        'Technical / Vocational' => 'Technician, electrician, skilled trades professional',
+    ];
+
     public function generateRecommendations(KcatAttempt $attempt): Collection
     {
         $attempt->loadMissing('scores');
         $scores = $attempt->scores->keyBy('section_code');
+        if (collect(array_keys(self::STREAM_WEIGHTS['Pre-Medical']))->contains(
+            fn (string $code): bool => ! $scores->has($code) || (float) $scores->get($code)->total_marks <= 0
+        )) {
+            return collect();
+        }
         $sectionScores = [
             'verbal_reasoning' => (float) ($scores->get('verbal_reasoning')?->percentage ?? 0),
             'quantitative_reasoning' => (float) ($scores->get('quantitative_reasoning')?->percentage ?? 0),
@@ -85,30 +104,22 @@ class KcatStreamPredictionService
             ->sortByDesc('match_score')
             ->values();
 
-        $topThree = $base->take(3)->values();
-        if (
-            $topThree->count() === 3
-            && abs((float) $topThree[0]['match_score'] - (float) $topThree[2]['match_score']) <= 5.0
-        ) {
-            $multiScore = round((float) $topThree->avg('match_score'), 2);
-            $multiplePathways = [
-                'stream_name' => 'Multiple Pathways',
-                'match_score' => $multiScore,
-                'confidence_band' => $this->determineConfidenceBand($multiScore),
-                'reasoning_summary' => 'Top stream matches are closely grouped, so multiple pathways remain realistic options.',
-            ];
-
-            return collect([$multiplePathways, $topThree[0], $topThree[1]])
-                ->values()
-                ->map(function (array $row, int $index): array {
-                    $row['rank'] = $index + 1;
-                    return $row;
-                });
+        $top = (float) $base->first()['match_score'];
+        $close = $base->filter(fn (array $row): bool => $top - $row['match_score'] <= self::CLOSE_MARGIN);
+        $uncertainty = $close->count() > 1
+            ? 'Close alternatives (within 5 points): '.$close->pluck('stream_name')->implode(', ').'. No clear separation; tied ranks use configured display order only.'
+            : 'The leading stream is more than 5 points ahead of the next alternative; confirm with subject performance and interests.';
+        if ($top < 55) {
+            $uncertainty .= ' Exploratory reasoning match: prioritize learning support and further assessment before choosing a stream.';
         }
 
-        return $topThree
-            ->map(function (array $row, int $index): array {
+        return $base->take(3)
+            ->map(function (array $row, int $index) use ($uncertainty): array {
                 $row['rank'] = $index + 1;
+                $row['reasoning_summary'] .= ' '.($index === 0 ? $uncertainty.' ' : '')
+                    .'Career examples: '.self::CAREERS[$row['stream_name']].'. '
+                    .'Subject results, interests and entry requirements need counselor review. '
+                    .'Match is a weighted reasoning score, not a probability of career success.';
                 return $row;
             })
             ->values();
@@ -137,6 +148,7 @@ class KcatStreamPredictionService
     public function buildReasoningSummary(string $stream, array $sectionScores, float $score): string
     {
         $ordered = collect($sectionScores)
+            ->map(fn (float $value, string $key): float => $value * self::STREAM_WEIGHTS[$stream][$key] / 100)
             ->mapWithKeys(fn (float $value, string $key): array => [str_replace('_', ' ', $key) => $value])
             ->sortDesc();
         $strongest = (string) $ordered->keys()->first();
@@ -182,9 +194,8 @@ class KcatStreamPredictionService
             $primary = $rows[0] ?? null;
             $attempt->update([
                 'recommended_stream' => $primary['stream_name'] ?? null,
-                'recommendation_summary' => $primary['reasoning_summary'] ?? null,
+                'recommendation_summary' => $primary['reasoning_summary'] ?? 'Insufficient evidence: all four reasoning sections must have scored questions. Complete the assessment before recommending a stream.',
             ]);
         });
     }
 }
-
