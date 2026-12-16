@@ -31,6 +31,7 @@
                     <div>
                         <x-input-label for="class_id" value="Class" />
                         <select id="class_id" name="class_id" class="mt-1 block min-h-11 w-full rounded-md border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            <option value="all" @selected($allClasses)>All classes (consolidated report)</option>
                             @if($classes->isEmpty())
                                 <option value="">No class available</option>
                             @endif
@@ -50,6 +51,9 @@
                 </form>
             </section>
 
+            @if($allClasses)
+                @include('modules.results.analyzer.consolidated')
+            @else
             <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
                 <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                     <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Students</p>
@@ -261,9 +265,11 @@
                     </table>
                 </div>
             </section>
+            @endif
         </div>
     </div>
 
+    @unless($allClasses)
     @php
         $subjectDifficultyChart = $analysis['charts']['subject_difficulty'] ?? ['labels' => [], 'values' => [], 'colors' => []];
         $studentRiskChart = $analysis['charts']['student_risk'] ?? ['labels' => ['Low', 'Medium', 'High'], 'values' => [0, 0, 0]];
@@ -359,4 +365,5 @@
             }
         })();
     </script>
+    @endunless
 </x-app-layout>

@@ -18,7 +18,9 @@ use Illuminate\View\View;
 class ClassResultAnalyzerController extends Controller
 {
     private const PASS_PERCENTAGE = 40.0;
+
     private const RISK_LOW_THRESHOLD = 40.0;
+
     private const RISK_HIGH_THRESHOLD = 70.0;
 
     public function index(Request $request): View
@@ -60,12 +62,13 @@ class ClassResultAnalyzerController extends Controller
             ? (string) $request->input('exam_type')
             : $defaultExamType;
 
-        $selectedClassId = $request->filled('class_id') ? (int) $request->input('class_id') : null;
+        $allClasses = $request->input('class_id') === 'all';
+        $selectedClassId = ! $allClasses && $request->filled('class_id') ? (int) $request->input('class_id') : null;
         if ($selectedClassId !== null && ! $classes->contains('id', $selectedClassId)) {
             abort(403, 'You are not allowed to analyze this class.');
         }
 
-        if ($selectedClassId === null && $classes->isNotEmpty()) {
+        if (! $allClasses && $selectedClassId === null && $classes->isNotEmpty()) {
             $selectedClassId = (int) $classes->first()->id;
         }
 
@@ -87,6 +90,10 @@ class ClassResultAnalyzerController extends Controller
             : $this->emptyAnalysis();
 
         return view('modules.results.analyzer.index', [
+            'allClasses' => $allClasses,
+            'consolidated' => $allClasses
+                ? app(\App\Modules\Results\Services\ConsolidatedResultAnalyzerService::class)->analyze($classes, $selectedSession, $selectedExamType)
+                : null,
             'classes' => $classes,
             'sessions' => $sessions,
             'examTypes' => $examTypes,
