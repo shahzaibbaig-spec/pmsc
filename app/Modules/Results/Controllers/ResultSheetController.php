@@ -129,7 +129,8 @@ class ResultSheetController extends Controller
         [$filters, $reports, $errors] = $this->buildTabulationPayload($request);
 
         return view('modules.principal.results.tabulation', [
-            'classes' => $this->classes(),
+            'classes' => $this->tabulationClasses($request),
+            'isTeacherTabulation' => $request->routeIs('teacher.results.tabulation*'),
             'sessions' => $this->sessionOptions(),
             'filters' => $filters,
             'reports' => $reports,
@@ -196,10 +197,14 @@ class ResultSheetController extends Controller
             'session' => ['nullable', 'string', 'max:20'],
             'exam_type' => ['nullable', Rule::enum(ExamType::class)],
         ]);
-        $classes = $this->classes();
+        $classes = $this->tabulationClasses($request);
         $classIds = array_map('intval', $validated['class_ids'] ?? array_filter([
             $validated['class_id'] ?? $classes->first()?->id,
         ]));
+        if ($request->routeIs('teacher.results.tabulation*')) {
+            $requestedIds = array_merge($classIds, isset($validated['class_id']) ? [(int) $validated['class_id']] : []);
+            abort_unless(collect($requestedIds)->diff($classes->pluck('id'))->isEmpty(), 403, 'You can view tabulation sheets only for your own classes as class teacher.');
+        }
         $filters = [
             'class_ids' => $classIds,
             'class_id' => $classIds[0] ?? '',
@@ -303,6 +308,19 @@ class ResultSheetController extends Controller
         }
 
         return $this->resultSheetService->classSheet($classId, $resolvedSession, $examType);
+    }
+
+    private function tabulationClasses(Request $request)
+    {
+        if (! $request->routeIs('teacher.results.tabulation*')) {
+            return $this->classes();
+        }
+
+        $teacherId = \App\Models\Teacher::query()->where('user_id', $request->user()->id)->value('id');
+        abort_unless($teacherId, 403, 'Teacher profile not found.');
+
+        return SchoolClass::query()->where('class_teacher_id', $teacherId)
+            ->orderBy('name')->orderBy('section')->get(['id', 'name', 'section']);
     }
 
     private function classes()

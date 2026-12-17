@@ -843,6 +843,14 @@ Route::middleware(['auth', 'force-password-change'])->group(function () {
         ->middleware(['role:Admin|Principal', 'permission:generate_results'])
         ->name('principal.results.gazette');
 
+    Route::get('/teacher/results/tabulation', [ResultSheetController::class, 'tabulation'])
+        ->middleware('role:Teacher')
+        ->name('teacher.results.tabulation');
+
+    Route::get('/teacher/results/tabulation/pdf', [ResultSheetController::class, 'tabulationPdf'])
+        ->middleware('role:Teacher')
+        ->name('teacher.results.tabulation.pdf');
+
     Route::get('/teacher/results/class-tests', [ResultSheetController::class, 'classTests'])
         ->middleware('role:Teacher')
         ->name('teacher.results.class-tests');

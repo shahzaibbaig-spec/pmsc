@@ -3,14 +3,16 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-xl font-semibold text-slate-900">Tabulation Sheet</h2>
-                <p class="mt-1 text-sm text-slate-500">Subject-wise result summaries for the selected classes.</p>
+                <p class="mt-1 text-sm text-slate-500">{{ $isTeacherTabulation ? 'Complete subject-wise results for classes where you are the class teacher.' : 'Subject-wise result summaries for the selected classes.' }}</p>
             </div>
+            @unless($isTeacherTabulation)
             <a
                 href="{{ route('principal.results.gazette', ['class_id' => $filters['class_id'], 'session' => $filters['session']]) }}"
                 class="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
                 Open Gazette
             </a>
+            @endunless
         </div>
     </x-slot>
 
@@ -28,7 +30,10 @@
         @endif
 
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <form method="GET" action="{{ route('principal.results.tabulation') }}" class="grid grid-cols-1 gap-4 md:grid-cols-4">
+            @if($classes->isEmpty())
+                <p class="mb-4 text-sm text-slate-600">No class teacher assignment found. Ask the principal to check your class teacher assignment.</p>
+            @endif
+            <form method="GET" action="{{ route($isTeacherTabulation ? 'teacher.results.tabulation' : 'principal.results.tabulation') }}" class="grid grid-cols-1 gap-4 md:grid-cols-4">
                 <div>
                     <fieldset>
                         <legend class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Classes</legend>
@@ -85,7 +90,7 @@
                     Print Tabulation Sheets
                 </button>
                 @if(! $errorMessage)
-                    <a href="{{ route('reports.pdf.tabulation', ['class_ids' => $filters['class_ids'], 'session' => $filters['session'], 'exam_type' => $filters['exam_type'], 'download' => 1]) }}"
+                    <a href="{{ route($isTeacherTabulation ? 'teacher.results.tabulation.pdf' : 'reports.pdf.tabulation', ['class_ids' => $filters['class_ids'], 'session' => $filters['session'], 'exam_type' => $filters['exam_type'], 'download' => 1]) }}"
                         class="inline-flex min-h-11 items-center rounded-xl border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100">
                         Save PDF
                     </a>
