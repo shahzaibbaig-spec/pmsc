@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <h2 class="text-xl font-semibold text-slate-900">Class Test Sheet</h2>
-        <p class="mt-1 text-sm text-slate-500">View tests and progress for all subjects or a specific subject, across all classes or a selected class.</p>
+        <p class="mt-1 text-sm text-slate-500">{{ $sheetRoute === 'teacher.results.class-tests' ? 'View tests and progress for your assigned classes and subjects in the selected session.' : 'View tests and progress for all subjects or a specific subject, across all classes or a selected class.' }}</p>
     </x-slot>
 
     <div class="space-y-6" x-data="{ showPercentages: @js($filters['display'] === 'percentages') }">
@@ -9,8 +9,8 @@
             <input type="hidden" name="display" value="{{ $filters['display'] }}" :value="showPercentages ? 'percentages' : 'marks'">
             <div>
                 <label for="sheet_class" class="block text-sm font-medium">Class</label>
-                <select id="sheet_class" name="class_id" onchange="this.form.student_id.value = ''; this.form.month.value = ''; this.form.submit()" class="mt-1 w-full rounded-lg border-slate-300">
-                    <option value="" @selected(!$filters['class_id'])>All classes</option>
+                <select id="sheet_class" name="class_id" onchange="this.form.student_id.value = ''; this.form.month.value = ''; this.form.subject_id.value = ''; this.form.submit()" class="mt-1 w-full rounded-lg border-slate-300">
+                    <option value="" @selected(!$filters['class_id'])>{{ $sheetRoute === 'teacher.results.class-tests' ? 'All my classes' : 'All classes' }}</option>
                     @foreach($classes as $classRoom)
                         <option value="{{ $classRoom->id }}" @selected((string) $filters['class_id'] === (string) $classRoom->id)>{{ trim($classRoom->name.' '.$classRoom->section) }}</option>
                     @endforeach
@@ -18,7 +18,7 @@
             </div>
             <div>
                 <label for="sheet_session" class="block text-sm font-medium">Session</label>
-                <select id="sheet_session" name="session" onchange="this.form.student_id.value = ''; this.form.month.value = ''; @if($sheetRoute === 'section-head.results.class-tests') this.form.class_id.value = ''; @endif this.form.submit()" class="mt-1 w-full rounded-lg border-slate-300">
+                <select id="sheet_session" name="session" onchange="this.form.student_id.value = ''; this.form.month.value = ''; this.form.subject_id.value = ''; @if(in_array($sheetRoute, ['section-head.results.class-tests', 'teacher.results.class-tests'], true)) this.form.class_id.value = ''; @endif this.form.submit()" class="mt-1 w-full rounded-lg border-slate-300">
                     @foreach($sessions as $session)
                         <option @selected($filters['session'] === $session)>{{ $session }}</option>
                     @endforeach
@@ -27,7 +27,7 @@
             <div>
                 <label for="sheet_subject" class="block text-sm font-medium">Subject</label>
                 <select id="sheet_subject" name="subject_id" onchange="this.form.month.value = ''; this.form.submit()" class="mt-1 w-full rounded-lg border-slate-300">
-                    <option value="">All subjects</option>
+                    <option value="">{{ $sheetRoute === 'teacher.results.class-tests' ? 'All my assigned subjects' : 'All subjects' }}</option>
                     @foreach($subjects as $subject)
                         <option value="{{ $subject->id }}" @selected((string) $filters['subject_id'] === (string) $subject->id)>{{ $subject->name }}</option>
                     @endforeach
@@ -177,7 +177,7 @@
                 @endif
                 </div>
             @empty
-                <p>No classes available for your access in this session. Section heads need an active section assignment for the selected session.</p>
+                <p>{{ $sheetRoute === 'teacher.results.class-tests' ? 'No subject teaching assignments found for this session. Ask the principal to check your class and subject assignments.' : 'No classes available for your access in this session. Section heads need an active section assignment for the selected session.' }}</p>
             @endforelse
         </section>
     </div>

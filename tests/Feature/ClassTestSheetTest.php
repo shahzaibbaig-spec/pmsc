@@ -95,6 +95,73 @@ class ClassTestSheetTest extends TestCase
         $this->get($url.'?subject_id=99999')->assertSessionHasErrors('subject_id');
     }
 
+    public function test_teachers_only_see_assigned_class_subject_pairs_in_sheets_and_progress(): void
+    {
+        Schema::table('teacher_assignments', fn (Blueprint $table) => $table->softDeletes());
+        \Spatie\Permission\Models\Role::findOrCreate('Teacher', 'web');
+        $user = User::factory()->create();
+        $user->assignRole('Teacher');
+        $teacher = Teacher::create(['teacher_id' => 'SHEET-TEACHER', 'user_id' => $user->id]);
+        $math = Subject::create(['name' => 'Teacher Math', 'code' => 'TS-M']);
+        $english = Subject::create(['name' => 'Teacher English', 'code' => 'TS-E']);
+        $hidden = Subject::create(['name' => 'Hidden Science', 'code' => 'TS-S']);
+        $classes = collect(['6', '7', '8'])->map(fn ($name) => SchoolClass::create(['name' => $name, 'status' => 'active']));
+        foreach ([[$classes[0], $math], [$classes[1], $english]] as [$class, $subject]) {
+            \App\Models\TeacherAssignment::create(['teacher_id' => $teacher->id, 'class_id' => $class->id,
+                'subject_id' => $subject->id, 'session' => '2026-2027']);
+        }
+        $deleted = \App\Models\TeacherAssignment::create(['teacher_id' => $teacher->id, 'class_id' => $classes[0]->id,
+            'subject_id' => $hidden->id, 'session' => '2026-2027']);
+        $deleted->delete();
+        foreach ($classes as $class) {
+            $student = Student::create(['student_id' => 'TS-'.$class->id, 'name' => 'Pupil '.$class->name,
+                'class_id' => $class->id, 'status' => 'active']);
+            foreach ([$math, $english, $hidden] as $subject) {
+                foreach (['2026-10-01' => 20, '2026-11-01' => 80] as $date => $score) {
+                    $exam = Exam::create(['class_id' => $class->id, 'subject_id' => $subject->id,
+                        'teacher_id' => $teacher->id, 'exam_type' => 'class_test', 'session' => '2026-2027',
+                        'exam_date' => $date, 'total_marks' => 100, 'marking_mode' => 'numeric']);
+                    Mark::create(['exam_id' => $exam->id, 'student_id' => $student->id,
+                        'session' => '2026-2027', 'obtained_marks' => $score, 'total_marks' => 100]);
+                }
+            }
+        }
+        $url = route('teacher.results.class-tests');
+        $response = $this->actingAs($user)->get($url.'?class_id=&session=2026-2027&month=2026-11&display=percentages')
+            ->assertOk()->assertSee('My Class Test Sheets')->assertDontSee('Hidden Science')->assertDontSee('Pupil 8');
+        $this->assertCount(2, $response->viewData('classes'));
+        $this->assertCount(2, $response->viewData('subjects'));
+        $reports = $response->viewData('reports');
+        $this->assertCount(2, $reports);
+        foreach ([$math, $english] as $index => $subject) {
+            $this->assertSame([$subject->id], $reports[$index]['columns']->pluck('subject_id')->all());
+            $this->assertSame(80, $reports[$index]['rows'][0]['obtained']);
+            $this->assertSame(100, $reports[$index]['rows'][0]['total']);
+            $this->assertSame(60.0, $reports[$index]['rows'][0]['progress']['change']);
+            $this->assertSame([$subject->id], array_column($reports[$index]['rows'][0]['progress']['subjects'], 'id'));
+        }
+        $this->get($url.'?class_id=&session=2026-2027&subject_id='.$math->id)->assertOk()
+            ->assertViewHas('reports', fn ($reports) => $reports->count() === 1 && $reports[0]['class']->id === $classes[0]->id);
+        $this->get($url.'?class_id='.$classes[0]->id.'&session=2026-2027&subject_id='.$english->id)->assertForbidden();
+        $this->get($url.'?class_id='.$classes[2]->id.'&session=2026-2027')->assertForbidden();
+        $this->get($url.'?class_id=&session=2026-2027&subject_id='.$hidden->id)->assertForbidden();
+        $this->get($url.'?class_id='.$classes[0]->id.'&session=2025-2026')->assertForbidden();
+        $this->get($url.'?class_id=&session=2025-2026')->assertOk()
+            ->assertViewHas('reports', fn ($reports) => $reports->isEmpty());
+        $this->get($url.'?class_id='.$classes[0]->id.'&session=2026-2027&student_id='.$student->id)->assertUnprocessable();
+        $this->get(route('principal.results.class-tests'))->assertForbidden();
+    }
+
+    public function test_teacher_sheet_requires_teacher_role_and_profile(): void
+    {
+        $user = User::factory()->create();
+        $url = route('teacher.results.class-tests');
+        $this->actingAs($user)->get($url)->assertForbidden();
+        \Spatie\Permission\Models\Role::findOrCreate('Teacher', 'web');
+        $user->assignRole('Teacher');
+        $this->get($url)->assertForbidden();
+    }
+
     public function test_warden_can_view_class_and_student_reports_without_result_editing_access(): void
     {
         \Spatie\Permission\Models\Role::findOrCreate('Warden', 'web');

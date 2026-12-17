@@ -344,6 +344,9 @@
         if ($sidebarUser?->can('create_daily_diary')) {
             $menuItems[] = ['route' => 'teacher.daily-diary.create', 'label' => 'Post Daily Diary'];
         }
+        if ($sidebarUser?->hasRole('Teacher')) {
+            $menuItems[] = ['route' => 'teacher.results.class-tests', 'label' => 'My Class Test Sheets'];
+        }
         if ($sidebarUser?->can('enter_marks')) {
             $menuItems[] = ['route' => 'teacher.exams.index', 'label' => 'Marks Entry'];
             $menuItems[] = ['route' => 'teacher.results.class', 'label' => 'Class Results'];

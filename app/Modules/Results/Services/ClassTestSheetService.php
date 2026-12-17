@@ -7,6 +7,8 @@ use App\Models\Mark;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentClassHistory;
+use App\Models\TeacherAssignment;
+use Illuminate\Database\Eloquent\Builder;
 use App\Services\AssessmentMarkingModeService;
 use Illuminate\Support\Collection;
 use Carbon\CarbonImmutable;
@@ -24,7 +26,14 @@ class ClassTestSheetService
             ->orderBy('name')->orderBy('student_id')->get(['id', 'name', 'student_id']);
     }
 
-    public function sheet(int $classId, string $session, ?int $studentId = null, ?string $month = null, ?int $subjectId = null): array
+    public function scopeToTeacherAssignments(Builder $query, int $teacherId, string $session): Builder
+    {
+        return $query->whereIn('subject_id', TeacherAssignment::query()
+            ->select('subject_id')->where('teacher_id', $teacherId)->where('session', $session)
+            ->whereColumn('teacher_assignments.class_id', 'exams.class_id')->whereNotNull('subject_id'));
+    }
+
+    public function sheet(int $classId, string $session, ?int $studentId = null, ?string $month = null, ?int $subjectId = null, ?int $teacherId = null): array
     {
         $class = SchoolClass::query()->findOrFail($classId);
         $students = $this->students($classId, $session);
@@ -35,6 +44,7 @@ class ClassTestSheetService
 
         $allExams = Exam::query()->with('subject:id,name')->where('class_id', $classId)
             ->where('session', $session)->where('exam_type', 'class_test')
+            ->when($teacherId !== null, fn ($query) => $this->scopeToTeacherAssignments($query, $teacherId, $session))
             ->when($subjectId !== null, fn ($query) => $query->where('subject_id', $subjectId))
             ->orderBy('exam_date')->orderBy('id')->get()
             ->sortBy(fn (Exam $exam) => $exam->subject?->name, SORT_NATURAL | SORT_FLAG_CASE)->values();

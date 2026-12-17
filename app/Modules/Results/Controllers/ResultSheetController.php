@@ -33,7 +33,19 @@ class ResultSheetController extends Controller
         $classes = $this->classes();
         $sessions = $this->sessionOptions();
         $session = $validated['session'] ?? $sessions[1];
-        if (! $request->user()->hasAnyRole(['Admin', 'Principal', 'Warden', 'Result Checker'])) {
+        $teacherId = null;
+        $teacherAssignments = collect();
+        if ($request->routeIs('teacher.results.class-tests')) {
+            $teacherId = \App\Models\Teacher::query()->where('user_id', $request->user()->id)->value('id');
+            abort_unless($teacherId, 403, 'Teacher profile not found.');
+            $teacherAssignments = \App\Models\TeacherAssignment::query()
+                ->where('teacher_id', $teacherId)->where('session', $session)
+                ->whereNotNull('subject_id')->get(['class_id', 'subject_id']);
+            $classes = $classes->whereIn('id', $teacherAssignments->pluck('class_id'))->values();
+            if (isset($validated['class_id'])) {
+                abort_unless($classes->contains('id', (int) $validated['class_id']), 403, 'This class is outside your teaching assignments for the selected session.');
+            }
+        } elseif (! $request->user()->hasAnyRole(['Admin', 'Principal', 'Warden', 'Result Checker'])) {
             $scopes = app(SectionHeadAssignmentService::class)->getObserverScopes($request->user(), $session);
             $rankingService = app(TeacherRankingService::class);
             $classes = $classes->filter(fn (SchoolClass $classRoom) => in_array(
@@ -60,14 +72,21 @@ class ResultSheetController extends Controller
         }
         $reportClasses = $filters['class_id']
             ? $classes->where('id', (int) $filters['class_id']) : $classes;
+        if ($teacherId !== null && $filters['subject_id']) {
+            $subjectAssignments = $teacherAssignments->whereIn('class_id', $reportClasses->pluck('id'))
+                ->where('subject_id', (int) $filters['subject_id']);
+            abort_if($subjectAssignments->isEmpty(), 403, 'This subject is outside your teaching assignments for the selected classes and session.');
+            $reportClasses = $reportClasses->whereIn('id', $subjectAssignments->pluck('class_id'));
+        }
         $subjects = \App\Models\Subject::query()->whereIn('id', \App\Models\Exam::query()
             ->select('subject_id')->whereIn('class_id', $reportClasses->pluck('id'))
+            ->when($teacherId !== null, fn ($query) => $service->scopeToTeacherAssignments($query, $teacherId, $filters['session']))
             ->where('session', $filters['session'])->where('exam_type', 'class_test'))
             ->orderBy('name')->get(['id', 'name']);
         $reports = $reportClasses->map(fn (SchoolClass $classRoom) => $service->sheet(
             $classRoom->id, $filters['session'],
             $filters['student_id'] ? (int) $filters['student_id'] : null,
-            $filters['month'], $filters['subject_id'] ? (int) $filters['subject_id'] : null
+            $filters['month'], $filters['subject_id'] ? (int) $filters['subject_id'] : null, $teacherId
         ))->values();
         $report = $reports->first();
         $months = $reports->flatMap(fn ($sheet) => $sheet['months'])->unique('value')->sortByDesc('value')->values();
@@ -75,6 +94,7 @@ class ResultSheetController extends Controller
             ? \App\Models\Subject::find($filters['subject_id'])?->name : 'All subjects';
 
         $sheetRoute = match (true) {
+            $request->routeIs('teacher.results.class-tests') => 'teacher.results.class-tests',
             $request->routeIs('result-checker.results.class-tests') => 'result-checker.results.class-tests',
             $request->routeIs('warden.results.class-tests') => 'warden.results.class-tests',
             $request->routeIs('section-head.results.class-tests') => 'section-head.results.class-tests',
