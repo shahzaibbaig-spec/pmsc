@@ -6,8 +6,6 @@ use BackedEnum;
 use App\Models\Exam;
 use App\Models\Mark;
 use App\Models\SchoolClass;
-use App\Models\Student;
-use App\Models\StudentClassHistory;
 use App\Services\AssessmentMarkingModeService;
 use App\Services\ClassAssessmentModeService;
 use App\Modules\Exams\Enums\ExamType;
@@ -73,31 +71,18 @@ class ResultSheetService
         $markingMode = $this->markingModeService->resolveMarkingModeForExamContext($classId, $session, $resolvedExamType);
         $usesGradeSystem = $markingMode === AssessmentMarkingModeService::MODE_GRADE;
 
-        $subjects = $exams->map(function (Exam $exam) use ($usesGradeSystem): array {
+        $subjects = $exams->sortByDesc('id')->map(function (Exam $exam) use ($usesGradeSystem): array {
             return [
                 'id' => (int) $exam->subject_id,
                 'name' => (string) ($exam->subject?->name ?? 'Subject'),
                 'total_marks' => $usesGradeSystem ? null : (int) $exam->total_marks,
             ];
-        })->sortBy('name')->values();
+        })->unique('id')->sortBy('name')->values();
 
-        $examsBySubjectId = $exams
-            ->keyBy(fn (Exam $exam): int => (int) $exam->subject_id);
+        $examsBySubjectId = $exams->sortByDesc('id')
+            ->groupBy(fn (Exam $exam): int => (int) $exam->subject_id);
 
-        $historyStudentIds = StudentClassHistory::query()
-            ->where('class_id', $classId)
-            ->where('session', $session)
-            ->pluck('student_id')
-            ->map(fn ($id): int => (int) $id)
-            ->unique()
-            ->values();
-
-        $students = ($historyStudentIds->isNotEmpty()
-            ? Student::query()->whereIn('id', $historyStudentIds)
-            : Student::query()->where('class_id', $classId)->where('status', 'active'))
-            ->orderBy('name')
-            ->orderBy('student_id')
-            ->get(['id', 'student_id', 'name']);
+        $students = app(\App\Services\ResultRosterService::class)->students($classId, $session);
 
         if ($students->isEmpty()) {
             throw new RuntimeException('No active students found for selected class.');
@@ -126,7 +111,14 @@ class ResultSheetService
             foreach ($subjects as $subject) {
                 $subjectId = (int) $subject['id'];
                 /** @var Exam|null $exam */
-                $exam = $examsBySubjectId->get($subjectId);
+                $subjectExams = $examsBySubjectId->get($subjectId, collect());
+                $exam = $subjectExams->first(function (Exam $candidate) use ($studentMarks, $usesGradeSystem): bool {
+                    $entry = $studentMarks->get((int) $candidate->id);
+
+                    return $usesGradeSystem
+                        ? $this->assessmentModeService->normalizeGrade($entry?->grade) !== null
+                        : $entry?->obtained_marks !== null;
+                }) ?? $subjectExams->first();
                 if (! $exam) {
                     continue;
                 }

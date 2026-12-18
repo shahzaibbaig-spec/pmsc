@@ -6,7 +6,6 @@ use App\Models\Exam;
 use App\Models\Mark;
 use App\Models\SchoolClass;
 use App\Models\Student;
-use App\Models\StudentClassHistory;
 use App\Models\TeacherAssignment;
 use Illuminate\Database\Eloquent\Builder;
 use App\Services\AssessmentMarkingModeService;
@@ -17,13 +16,7 @@ class ClassTestSheetService
 {
     public function students(int $classId, string $session): Collection
     {
-        $ids = StudentClassHistory::query()->where('class_id', $classId)
-            ->where('session', $session)->pluck('student_id');
-
-        return ($ids->isNotEmpty()
-            ? Student::query()->whereIn('id', $ids)
-            : Student::query()->where('class_id', $classId)->where('status', 'active'))
-            ->orderBy('name')->orderBy('student_id')->get(['id', 'name', 'student_id']);
+        return app(\App\Services\ResultRosterService::class)->students($classId, $session);
     }
 
     public function scopeToTeacherAssignments(Builder $query, int $teacherId, string $session): Builder

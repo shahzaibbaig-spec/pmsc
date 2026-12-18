@@ -70,6 +70,50 @@ class TabulationExamTypeTest extends TestCase
         app(ResultSheetService::class)->classSheet(1, '2026-2027', 'first_term');
     }
 
+    public function test_current_midterm_uses_current_class_despite_stale_or_partial_history(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-18'));
+        DB::table('school_classes')->insert(['id' => 2, 'name' => '9', 'section' => 'A']);
+        DB::table('students')->insert([
+            ['id' => 2, 'class_id' => 1, 'student_id' => 'S2', 'name' => 'Hassan Sharif', 'status' => 'active'],
+            ['id' => 3, 'class_id' => 1, 'student_id' => 'S3', 'name' => 'Bilal Sadique', 'status' => 'active'],
+        ]);
+        DB::table('student_class_histories')->insert([
+            ['student_id' => 1, 'class_id' => 1, 'session' => '2026-2027'],
+            ['student_id' => 2, 'class_id' => 2, 'session' => '2026-2027'],
+        ]);
+        DB::table('marks')->insert(['exam_id' => 3, 'student_id' => 3, 'obtained_marks' => 78, 'total_marks' => 100]);
+        $report = app(ResultSheetService::class)->classSheet(1, '2026-2027', 'first_term');
+        $this->assertCount(3, $report['rows']);
+        $this->assertSame(78, collect($report['rows'])->firstWhere('student_id', 3)['obtained_marks']);
+        $this->assertTrue(app(\App\Services\ResultRosterService::class)->students(2, '2026-2027')->isEmpty());
+        $this->assertCount(3, app(\App\Modules\Results\Services\ClassTestSheetService::class)->students(1, '2026-2027'));
+    }
+
+    public function test_duplicate_subject_exams_do_not_hide_marks_or_double_count_subjects(): void
+    {
+        $newExam = DB::table('exams')->insertGetId(['class_id' => 1, 'subject_id' => 1, 'session' => '2026-2027',
+            'exam_type' => 'first_term', 'total_marks' => 100]);
+        $service = app(ResultSheetService::class);
+        $report = $service->classSheet(1, '2026-2027', 'first_term');
+        $this->assertCount(1, $report['subjects']);
+        $this->assertSame(62, $report['rows'][0]['obtained_marks']);
+        $this->assertSame(100, $report['rows'][0]['total_marks']);
+        DB::table('marks')->insert(['exam_id' => $newExam, 'student_id' => 1, 'obtained_marks' => 0, 'total_marks' => 100]);
+        $this->assertSame(0, $service->classSheet(1, '2026-2027', 'first_term')['rows'][0]['obtained_marks']);
+    }
+
+    public function test_historical_roster_preserves_past_class_and_falls_back_per_student(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-18'));
+        DB::table('school_classes')->insert(['id' => 2, 'name' => '9']);
+        DB::table('students')->insert(['id' => 2, 'class_id' => 1, 'student_id' => 'S2', 'name' => 'No history', 'status' => 'active']);
+        DB::table('student_class_histories')->insert(['student_id' => 1, 'class_id' => 2, 'session' => '2025-2026']);
+        $roster = app(\App\Services\ResultRosterService::class);
+        $this->assertSame([1], $roster->students(2, '2025-2026')->pluck('id')->all());
+        $this->assertSame([2], $roster->students(1, '2025-2026')->pluck('id')->all());
+    }
+
     public function test_tabulation_generates_each_selected_class_for_the_selected_exam_type(): void
     {
         DB::table('school_classes')->insert(['id' => 2, 'name' => '9']);

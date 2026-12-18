@@ -98,7 +98,7 @@
                             <thead class="bg-slate-50">
                                 <tr>
                                     <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Student</th>
-                                    <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Class</th>
+                                    <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Exam Class</th>
                                     <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Subject</th>
                                     <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Exam Type</th>
                                     <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Marks / Grade</th>
@@ -113,7 +113,12 @@
                                             <p class="font-semibold">{{ $entry['student_name'] }}</p>
                                             <p class="text-xs text-slate-500">{{ $entry['student_code'] }}</p>
                                         </td>
-                                        <td class="px-4 py-4 text-sm text-slate-700">{{ $entry['class_name'] }}</td>
+                                        <td class="px-4 py-4 text-sm text-slate-700">
+                                            {{ $entry['class_name'] }}
+                                            @if($entry['class_mismatch'] ?? false)
+                                                <p class="mt-1 text-xs text-amber-700">Current class: {{ $entry['current_class_name'] ?: 'Unassigned' }}. This entry belongs to a different exam class; check the session and class placement.</p>
+                                            @endif
+                                        </td>
                                         <td class="px-4 py-4 text-sm text-slate-700">{{ $entry['subject_name'] }}</td>
                                         <td class="px-4 py-4 text-sm text-slate-700">{{ $entry['exam_type_label'] }}</td>
                                         <td class="px-4 py-4 text-sm font-semibold text-slate-900">

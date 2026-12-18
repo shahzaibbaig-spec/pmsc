@@ -136,7 +136,8 @@ class TeacherResultEntryReportService
 
         $query = Mark::query()
             ->with([
-                'student:id,name,student_id',
+                'student:id,name,student_id,class_id',
+                'student.classRoom:id,name,section',
                 'exam:id,class_id,subject_id,exam_type,total_marks',
                 'exam.classRoom:id,name,section',
                 'exam.subject:id,name,code',
@@ -179,6 +180,8 @@ class TeacherResultEntryReportService
                 'student_id' => (int) $mark->student_id,
                 'student_name' => (string) ($mark->student?->name ?? 'Student'),
                 'student_code' => (string) ($mark->student?->student_id ?? ''),
+                'current_class_name' => trim(($mark->student?->classRoom?->name ?? '').' '.($mark->student?->classRoom?->section ?? '')),
+                'class_mismatch' => $mark->student !== null && (int) $mark->student->class_id !== (int) ($mark->exam?->class_id ?? 0),
                 'class_id' => (int) ($mark->exam?->class_id ?? 0),
                 'class_name' => $classLabel !== '' ? $classLabel : 'Class',
                 'subject_id' => (int) ($mark->exam?->subject_id ?? 0),
@@ -604,4 +607,3 @@ class TeacherResultEntryReportService
         }
     }
 }
-

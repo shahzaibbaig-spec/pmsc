@@ -162,6 +162,27 @@ class ClassTestSheetTest extends TestCase
         $this->get($url)->assertForbidden();
     }
 
+    public function test_entry_report_identifies_exam_class_mismatch_without_moving_marks(): void
+    {
+        $current = SchoolClass::create(['name' => '8']);
+        $old = SchoolClass::create(['name' => '9', 'section' => 'A']);
+        $teacher = Teacher::create(['teacher_id' => 'MISMATCH-T', 'user_id' => User::factory()->create()->id]);
+        $student = Student::create(['name' => 'Example Pupil', 'student_id' => 'MISMATCH-S', 'class_id' => $current->id, 'status' => 'active']);
+        $subject = Subject::create(['name' => 'Math', 'code' => 'MISMATCH-M']);
+        $exam = Exam::create(['class_id' => $old->id, 'subject_id' => $subject->id, 'teacher_id' => $teacher->id,
+            'session' => '2026-2027', 'exam_type' => 'first_term', 'total_marks' => 100]);
+        $mark = Mark::create(['exam_id' => $exam->id, 'student_id' => $student->id, 'teacher_id' => $teacher->id,
+            'session' => '2026-2027', 'obtained_marks' => 70]);
+        $report = app(\App\Services\TeacherResultEntryReportService::class)->getTeacherSubjectEntries($teacher->id, ['session' => '2026-2027', 'exam_type' => 'first_term']);
+        $this->assertSame('9 A', $report['items'][0]['class_name']);
+        $this->assertSame('8', $report['items'][0]['current_class_name']);
+        $this->assertTrue($report['items'][0]['class_mismatch']);
+        $this->artisan('results:diagnose-students', ['--student-id' => ['MISMATCH-S'], '--session' => '2026-2027'])
+            ->expectsOutputToContain('Current class: 8')->assertExitCode(0);
+        $this->assertSame($exam->id, $mark->fresh()->exam_id);
+        $this->assertSame(70, $mark->fresh()->obtained_marks);
+    }
+
     public function test_warden_can_view_class_and_student_reports_without_result_editing_access(): void
     {
         \Spatie\Permission\Models\Role::findOrCreate('Warden', 'web');
@@ -367,6 +388,7 @@ class ClassTestSheetTest extends TestCase
         $this->assertCount(0, $service->sheet($class->id, '2025-2026')['columns']);
 
         // Historical enrollment must keep a promoted student's old tests available.
+        $this->travelTo(\Carbon\Carbon::parse('2027-12-18'));
         \Illuminate\Support\Facades\DB::table('student_class_histories')->insert([
             'student_id' => $alice->id, 'class_id' => $class->id, 'session' => '2026-2027',
         ]);
