@@ -12,16 +12,16 @@ class ResultRosterService
     {
         $today = now('Asia/Karachi');
         $start = $today->month >= 7 ? $today->year : $today->year - 1;
-        $query = Student::query();
+        $query = Student::query()->where('status', 'active');
         if ($session === $start.'-'.($start + 1)) {
             // Current entry screens use the active student register, not promotion snapshots.
-            $query->where('class_id', $classId)->where('status', 'active');
+            $query->where('class_id', $classId);
         } else {
             $query->where(function ($query) use ($classId, $session) {
                 $query->whereIn('id', StudentClassHistory::query()->where('class_id', $classId)
                     ->where('session', $session)->select('student_id'))
                     ->orWhere(function ($fallback) use ($classId, $session) {
-                        $fallback->where('class_id', $classId)->where('status', 'active')
+                        $fallback->where('class_id', $classId)
                             ->whereNotIn('id', StudentClassHistory::query()->where('session', $session)->select('student_id'));
                     });
             });

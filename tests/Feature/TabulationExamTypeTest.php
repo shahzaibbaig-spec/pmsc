@@ -114,6 +114,41 @@ class TabulationExamTypeTest extends TestCase
         $this->assertSame([2], $roster->students(1, '2025-2026')->pluck('id')->all());
     }
 
+    public function test_inactive_and_deleted_students_are_excluded_from_rows_rankings_and_class_percentage(): void
+    {
+        DB::table('school_classes')->insert(['id' => 2, 'name' => '9']);
+        DB::table('students')->insert([
+            ['id' => 2, 'class_id' => 1, 'student_id' => 'S2', 'name' => 'Inactive high score', 'status' => 'inactive', 'deleted_at' => null],
+            ['id' => 3, 'class_id' => 2, 'student_id' => 'S3', 'name' => 'Inactive past student', 'status' => 'inactive', 'deleted_at' => null],
+            ['id' => 4, 'class_id' => 1, 'student_id' => 'S4', 'name' => 'Active student', 'status' => 'active', 'deleted_at' => null],
+            ['id' => 5, 'class_id' => 1, 'student_id' => 'S5', 'name' => 'Deleted student', 'status' => 'active', 'deleted_at' => '2026-12-01 00:00:00'],
+        ]);
+        foreach ([1, 2, 3, 4, 5] as $studentId) {
+            DB::table('student_class_histories')->insert([
+                'student_id' => $studentId, 'class_id' => 1, 'session' => '2026-2027',
+            ]);
+        }
+        foreach ([2 => 100, 3 => 0, 4 => 82, 5 => 100] as $studentId => $score) {
+            DB::table('marks')->insert([
+                'exam_id' => 3, 'student_id' => $studentId, 'obtained_marks' => $score, 'total_marks' => 100,
+            ]);
+        }
+
+        // Exercise both current-register and historical-roster selection.
+        foreach (['2026-12-18', '2027-12-18'] as $date) {
+            $this->travelTo(\Carbon\Carbon::parse($date));
+            $report = app(ResultSheetService::class)->classSheet(1, '2026-2027', 'first_term');
+
+            $this->assertSame([4, 1], array_column($report['rows'], 'student_id'));
+            $this->assertSame([1, 2], array_column($report['rows'], 'position'));
+            $this->assertSame([82.0, 62.0], array_column($report['rows'], 'percentage'));
+            $this->assertSame(2, $report['summary']['students_count']);
+            $this->assertSame(72.0, $report['summary']['class_average_percentage']);
+            $this->assertSame(144, array_sum(array_column($report['rows'], 'obtained_marks')));
+            $this->assertSame(200, array_sum(array_column($report['rows'], 'total_marks')));
+        }
+    }
+
     public function test_tabulation_generates_each_selected_class_for_the_selected_exam_type(): void
     {
         DB::table('school_classes')->insert(['id' => 2, 'name' => '9']);
