@@ -36,7 +36,8 @@ class ResultCompletionController extends Controller
         if ($isTeacherCompletion) {
             $teacherId = \App\Models\Teacher::where('user_id', $request->user()->id)->value('id');
             abort_unless($teacherId, 403, 'Teacher profile not found.');
-            $classesQuery->where('class_teacher_id', $teacherId);
+            $classesQuery->whereIn('id', app(\App\Services\ClassTeacherAccessService::class)
+                ->classes((int) $teacherId, $filters['session'])->pluck('id'));
         }
         $classes = $classesQuery->get();
         $allowedClassIds = $isTeacherCompletion ? $classes->pluck('id')->all() : null;

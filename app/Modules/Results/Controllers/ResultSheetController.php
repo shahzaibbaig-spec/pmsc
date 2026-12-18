@@ -319,8 +319,9 @@ class ResultSheetController extends Controller
         $teacherId = \App\Models\Teacher::query()->where('user_id', $request->user()->id)->value('id');
         abort_unless($teacherId, 403, 'Teacher profile not found.');
 
-        return SchoolClass::query()->where('class_teacher_id', $teacherId)
-            ->orderBy('name')->orderBy('section')->get(['id', 'name', 'section']);
+        $session = trim((string) ($request->input('session') ?: $this->sessionOptions()[1]));
+
+        return app(\App\Services\ClassTeacherAccessService::class)->classes((int) $teacherId, $session);
     }
 
     private function classes()

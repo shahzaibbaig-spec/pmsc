@@ -56,6 +56,9 @@
                     <select
                         id="session"
                         name="session"
+                        @if($isTeacherTabulation)
+                            onchange="window.location.assign('{{ route('teacher.results.tabulation') }}?session=' + encodeURIComponent(this.value))"
+                        @endif
                         required
                         class="block min-h-11 w-full rounded-xl border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                     >
@@ -76,7 +79,7 @@
                     </select>
                 </div>
                 <div class="flex flex-wrap items-end gap-2">
-                    <x-ui.button type="submit">Generate Tabulation Sheets</x-ui.button>
+                    <x-ui.button type="submit" :disabled="$classes->isEmpty()">Generate Tabulation Sheets</x-ui.button>
                 </div>
                 @error('class_ids')
                     <p class="text-sm text-rose-700">{{ $message }}</p>

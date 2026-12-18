@@ -18,7 +18,9 @@ class ResultCompletionTest extends TestCase
         $user->assignRole('Teacher');
         $teacher = Teacher::create(['teacher_id' => 'COMPLETION-OWNER', 'user_id' => $user->id]);
         $subjectTeacher = Teacher::create(['teacher_id' => 'COMPLETION-SUBJECT', 'user_id' => User::factory()->create(['name' => 'Subject Teacher'])->id]);
-        $own = SchoolClass::create(['name' => '7', 'class_teacher_id' => $teacher->id]);
+        $own = SchoolClass::create(['name' => '7']);
+        $classAssignment = TeacherAssignment::create(['teacher_id' => $teacher->id, 'class_id' => $own->id,
+            'is_class_teacher' => true, 'session' => '2026-2027']);
         $other = SchoolClass::create(['name' => '8']);
         $subject = Subject::create(['name' => 'Math', 'code' => 'OWNER-M']);
         foreach ([$own, $other] as $class) {
@@ -41,7 +43,7 @@ class ResultCompletionTest extends TestCase
         $this->get($url.'?exam_type=class_test&class_id='.$other->id)->assertForbidden();
         $this->get($url.'?session=2025-2026&class_id='.$other->id)->assertForbidden();
         $this->get(route('principal.results.completion'))->assertForbidden();
-        $own->update(['class_teacher_id' => null]);
+        $classAssignment->delete();
         $this->get($url.'?class_id='.$own->id)->assertForbidden();
         $this->get($url)->assertOk()->assertSee('No class teacher assignment found.')
             ->assertViewHas('report', fn ($report) => $report['classes']->isEmpty() && $report['rows']->isEmpty() && $report['overall']['expected'] === 0);

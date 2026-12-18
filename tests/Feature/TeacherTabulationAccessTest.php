@@ -32,6 +32,7 @@ class TeacherTabulationAccessTest extends TestCase
         Schema::table('school_classes', function (Blueprint $table) {
             $table->unsignedBigInteger('class_teacher_id')->nullable();
         });
+        Schema::table('teacher_assignments', fn (Blueprint $table) => $table->softDeletes());
         Role::findOrCreate('Teacher', 'web');
     }
 
@@ -91,5 +92,34 @@ class TeacherTabulationAccessTest extends TestCase
             ->assertViewHas('reports', []);
         $this->get(route('teacher.results.tabulation.pdf'))->assertUnprocessable();
         $this->actingAs(User::factory()->create())->get(route('teacher.results.tabulation'))->assertForbidden();
+    }
+
+    public function test_session_assignment_works_without_legacy_field_and_stale_field_cannot_override_it(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('Teacher');
+        $teacher = Teacher::create(['teacher_id' => 'TAB-SESSION', 'user_id' => $user->id]);
+        $otherTeacher = Teacher::create(['teacher_id' => 'TAB-OTHER', 'user_id' => User::factory()->create()->id]);
+        $class = SchoolClass::create(['name' => 'Session Class']);
+        $assignment = \App\Models\TeacherAssignment::create(['teacher_id' => $teacher->id,
+            'class_id' => $class->id, 'is_class_teacher' => true, 'session' => '2026-2027']);
+        $this->mock(FeeDefaulterService::class, function ($mock) {
+            $mock->shouldReceive('processSession');
+            $mock->shouldReceive('blockedStudentsForClass')->andReturn(collect());
+        });
+        $this->mock(ResultSheetService::class, fn ($mock) => $mock->shouldReceive('classSheet')
+            ->with($class->id, '2026-2027', null)->once()->andThrow(new \RuntimeException('No exam data yet.')));
+        $url = route('teacher.results.tabulation');
+        $this->actingAs($user)->get($url.'?session=2026-2027')->assertOk()->assertSee('Session Class')
+            ->assertViewHas('classes', fn ($classes) => $classes->pluck('id')->all() === [$class->id]);
+        $class->update(['class_teacher_id' => $teacher->id]);
+        $this->get($url.'?session=2025-2026&class_id='.$class->id)->assertForbidden();
+        $assignment->update(['teacher_id' => $otherTeacher->id]);
+        $this->get($url.'?session=2026-2027&class_id='.$class->id)->assertForbidden();
+        $assignment->delete();
+        $this->get($url.'?session=2026-2027')->assertOk()
+            ->assertViewHas('classes', fn ($classes) => $classes->isEmpty())
+            ->assertSee('disabled', false);
+        $this->get(route('teacher.results.tabulation.pdf', ['class_id' => $class->id, 'session' => '2026-2027']))->assertForbidden();
     }
 }
