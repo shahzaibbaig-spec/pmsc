@@ -23,22 +23,24 @@ class ResultCompletionService
         })->values();
     }
 
-    public function report(array $filters): array
+    public function report(array $filters, ?array $allowedClassIds = null): array
     {
         $session = $filters['session'];
         $excludedIds = $this->optionalSubjects()->pluck('id')->diff($filters['optional_subject_ids'] ?? []);
         $assignments = TeacherAssignment::with(['classRoom', 'subject', 'teacher.user'])->where('session', $session)
+            ->when($allowedClassIds !== null, fn ($query) => $query->whereIn('class_id', $allowedClassIds))
             ->when(! empty($filters['class_id']), fn ($query) => $query->where('class_id', $filters['class_id']))
             ->whereNotIn('subject_id', $excludedIds)->whereNotNull('subject_id')->where('is_class_teacher', false)->get()->unique(fn ($item) => $item->teacher_id.':'.$item->class_id.':'.$item->subject_id);
         $students = Student::where('status', 'active')->whereIn('class_id', $assignments->pluck('class_id'))->get(['id', 'class_id']);
         $rosters = $students->groupBy('class_id');
         $matrix = Schema::hasTable('student_subject_assignments')
-            ? StudentSubjectAssignment::where('session', $session)->get(['student_id', 'class_id', 'subject_id'])
+            ? StudentSubjectAssignment::where('session', $session)->whereIn('class_id', $assignments->pluck('class_id'))->get(['student_id', 'class_id', 'subject_id'])
                 ->groupBy('class_id') : collect();
         $legacy = Schema::hasTable('student_subjects')
             ? StudentSubject::where('session', $session)->whereIn('student_id', $students->pluck('id'))->get(['student_id', 'subject_id'])->groupBy('subject_id')
             : collect();
         $exams = Exam::where('session', $session)->where('exam_type', $filters['exam_type'])
+            ->whereIn('class_id', $assignments->pluck('class_id'))
             ->when($filters['exam_type'] === 'bimonthly_test', fn ($query) => $query->where('sequence_number', $filters['sequence_number']))
             ->when($filters['exam_type'] === 'class_test', fn ($query) => $query
                 ->whereRaw('LOWER(topic) = ?', [mb_strtolower($filters['topic'])])->whereDate('exam_date', $filters['exam_date']))
@@ -88,7 +90,9 @@ class ResultCompletionService
                 'latest' => $latest,
             ];
         })->sortBy(fn ($row) => $row['class'].' '.$row['subject'].' '.$row['teacher'])->values();
-        $classes = SchoolClass::when(! empty($filters['class_id']), fn ($query) => $query->whereKey($filters['class_id']))->orderBy('name')->orderBy('section')->get()->map(function ($class) use ($rows) {
+        $classes = SchoolClass::when(! empty($filters['class_id']), fn ($query) => $query->whereKey($filters['class_id']))
+            ->when($allowedClassIds !== null, fn ($query) => $query->whereIn('id', $allowedClassIds))
+            ->orderBy('name')->orderBy('section')->get()->map(function ($class) use ($rows) {
             $items = $rows->where('class_id', $class->id);
             $expected = $items->sum('expected');
             $entered = $items->sum('entered');

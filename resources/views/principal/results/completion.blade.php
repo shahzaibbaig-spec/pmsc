@@ -4,7 +4,13 @@
         @if ($errors->any())
             <div role="alert" class="rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{{ $errors->first() }}</div>
         @endif
-        <form method="GET" action="{{ route('principal.results.completion') }}" class="grid gap-4 rounded-xl bg-white p-4 sm:p-5 md:grid-cols-3">
+        @if($isTeacherCompletion)
+            <p class="text-sm text-slate-600">View entry completion for all subjects in classes where you are the class teacher.</p>
+            @if($classes->isEmpty())
+                <p class="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">No class teacher assignment found. Ask the principal to check your class teacher assignment.</p>
+            @endif
+        @endif
+        <form method="GET" action="{{ route($completionRoute) }}" class="grid gap-4 rounded-xl bg-white p-4 sm:p-5 md:grid-cols-3">
             <label class="text-sm font-medium">Session<select name="session" class="mt-1 block min-h-11 w-full rounded-lg border-slate-300 text-base">
                 @foreach ($sessions as $session)<option @selected($filters['session'] === $session)>{{ $session }}</option>@endforeach
             </select></label>
@@ -12,7 +18,7 @@
                 @foreach ($examTypes as $type)<option value="{{ $type['value'] }}" @selected($filters['exam_type'] === $type['value'])>{{ $type['label'] }}</option>@endforeach
             </select></label>
             <label class="text-sm font-medium">Class<select name="class_id" class="mt-1 block min-h-11 w-full rounded-lg border-slate-300 text-base">
-                <option value="">All classes</option>
+                <option value="">{{ $isTeacherCompletion ? 'All my classes' : 'All classes' }}</option>
                 @foreach ($classes as $class)<option value="{{ $class->id }}" @selected(($filters['class_id'] ?? '') == $class->id)>{{ trim($class->name.' '.$class->section) }}</option>@endforeach
             </select></label>
             <label class="text-sm font-medium">Bimonthly number<select name="sequence_number" class="mt-1 block min-h-11 w-full rounded-lg border-slate-300 text-base">
@@ -47,7 +53,7 @@
             @php
                 $overall = $report['overall'];
                 $selectedClass = $classes->firstWhere('id', $filters['class_id'] ?? null);
-                $scopeLabel = $selectedClass ? trim($selectedClass->name.' '.$selectedClass->section) : 'All classes';
+                $scopeLabel = $selectedClass ? trim($selectedClass->name.' '.$selectedClass->section) : ($isTeacherCompletion ? 'All my classes' : 'All classes');
                 $fraction = $overall['expected'] > 0 ? $overall['entered'] / $overall['expected'] : 0;
                 $angle = 2 * pi() * $fraction;
                 $endX = 100 + 90 * sin($angle);
@@ -87,7 +93,7 @@
                     <tbody>
                         @forelse ($report['classes'] as $class)
                             <tr class="border-b border-slate-100" role="row">
-                                <td data-label="Class" class="p-2 font-medium"><a class="inline-flex min-h-11 items-center text-indigo-700 underline" href="{{ route('principal.results.completion', array_merge($filters, ['class_id' => $class['id']])) }}">{{ $class['name'] }}</a></td>
+                                <td data-label="Class" class="p-2 font-medium"><a class="inline-flex min-h-11 items-center text-indigo-700 underline" href="{{ route($completionRoute, array_merge($filters, ['class_id' => $class['id']])) }}">{{ $class['name'] }}</a></td>
                                 <td data-label="Entered / Expected" class="p-2">{{ $class['entered'] }} / {{ $class['expected'] }}</td>
                                 <td data-label="Missing" class="p-2">{{ $class['missing'] }}</td>
                                 <td data-label="Completion" class="p-2">{{ $class['percentage'] !== null ? number_format($class['percentage'], 2).'%' : 'N/A' }}</td>

@@ -10,6 +10,47 @@ use Tests\TestCase;
 
 class ResultCompletionTest extends TestCase
 {
+    public function test_class_teacher_completion_is_restricted_to_owned_classes_including_all_classes(): void
+    {
+        Schema::table('school_classes', fn (Blueprint $table) => $table->unsignedBigInteger('class_teacher_id')->nullable());
+        Role::findOrCreate('Teacher', 'web');
+        $user = User::factory()->create();
+        $user->assignRole('Teacher');
+        $teacher = Teacher::create(['teacher_id' => 'COMPLETION-OWNER', 'user_id' => $user->id]);
+        $subjectTeacher = Teacher::create(['teacher_id' => 'COMPLETION-SUBJECT', 'user_id' => User::factory()->create(['name' => 'Subject Teacher'])->id]);
+        $own = SchoolClass::create(['name' => '7', 'class_teacher_id' => $teacher->id]);
+        $other = SchoolClass::create(['name' => '8']);
+        $subject = Subject::create(['name' => 'Math', 'code' => 'OWNER-M']);
+        foreach ([$own, $other] as $class) {
+            TeacherAssignment::create(['teacher_id' => $subjectTeacher->id, 'class_id' => $class->id,
+                'subject_id' => $subject->id, 'session' => '2026-2027', 'is_class_teacher' => false]);
+            Student::create(['student_id' => 'OWNER-'.$class->id, 'name' => 'Pupil', 'class_id' => $class->id, 'status' => 'active']);
+        }
+        $url = route('teacher.results.completion');
+        $response = $this->actingAs($user)->get($url.'?session=2026-2027&class_id=')->assertOk()
+            ->assertSee('My Class Result Completion')->assertSee('Subject Teacher')->assertSee('All my classes')
+            ->assertViewHas('completionRoute', 'teacher.results.completion');
+        $report = $response->viewData('report');
+        $this->assertSame([$own->id], $response->viewData('classes')->pluck('id')->all());
+        $this->assertSame([$own->id], $report['classes']->pluck('id')->all());
+        $this->assertSame([$own->id], $report['rows']->pluck('class_id')->all());
+        $this->assertSame(1, $report['overall']['expected']);
+        $this->assertSame(1, $report['overall']['missing']);
+        $this->get($url.'?session=2026-2027&class_id='.$own->id)->assertOk();
+        $this->get($url.'?session=2026-2027&class_id='.$other->id)->assertForbidden();
+        $this->get($url.'?exam_type=class_test&class_id='.$other->id)->assertForbidden();
+        $this->get($url.'?session=2025-2026&class_id='.$other->id)->assertForbidden();
+        $this->get(route('principal.results.completion'))->assertForbidden();
+        $own->update(['class_teacher_id' => null]);
+        $this->get($url.'?class_id='.$own->id)->assertForbidden();
+        $this->get($url)->assertOk()->assertSee('No class teacher assignment found.')
+            ->assertViewHas('report', fn ($report) => $report['classes']->isEmpty() && $report['rows']->isEmpty() && $report['overall']['expected'] === 0);
+        $userWithoutProfile = User::factory()->create();
+        $userWithoutProfile->assignRole('Teacher');
+        $this->actingAs($userWithoutProfile)->get($url)->assertForbidden();
+        $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

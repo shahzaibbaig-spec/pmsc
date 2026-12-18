@@ -828,6 +828,9 @@ Route::middleware(['auth', 'force-password-change'])->group(function () {
     Route::post('/principal/exams/settings', [\App\Modules\Exams\Controllers\ExamSettingsController::class, 'update'])
         ->middleware('role:Admin|Principal')->name('principal.exams.settings.update');
 
+    Route::get('/teacher/results/completion', [\App\Http\Controllers\Principal\ResultCompletionController::class, 'index'])
+        ->middleware('role:Teacher')->name('teacher.results.completion');
+
     Route::get('/principal/results/completion', [\App\Http\Controllers\Principal\ResultCompletionController::class, 'index'])
         ->middleware(['role:Admin|Principal', 'permission:generate_results'])->name('principal.results.completion');
 

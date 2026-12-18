@@ -31,13 +31,28 @@ class ResultCompletionController extends Controller
         $filters['sequence_number'] ??= 1;
         $filters['topic'] = preg_replace('/\s+/', ' ', trim($filters['topic'] ?? ''));
         $needsTestContext = $filters['exam_type'] === 'class_test' && ($filters['topic'] === '' || empty($filters['exam_date']));
+        $isTeacherCompletion = $request->routeIs('teacher.results.completion');
+        $classesQuery = \App\Models\SchoolClass::orderBy('name')->orderBy('section');
+        if ($isTeacherCompletion) {
+            $teacherId = \App\Models\Teacher::where('user_id', $request->user()->id)->value('id');
+            abort_unless($teacherId, 403, 'Teacher profile not found.');
+            $classesQuery->where('class_teacher_id', $teacherId);
+        }
+        $classes = $classesQuery->get();
+        $allowedClassIds = $isTeacherCompletion ? $classes->pluck('id')->all() : null;
+        if ($isTeacherCompletion && ! empty($filters['class_id'])) {
+            abort_unless($classes->contains('id', (int) $filters['class_id']), 403, 'You can view result completion only for your own classes as class teacher.');
+        }
         return view('principal.results.completion', [
+            'isTeacherCompletion' => $isTeacherCompletion,
+            'completionRoute' => $isTeacherCompletion ? 'teacher.results.completion' : 'principal.results.completion',
             'optionalSubjects' => $service->optionalSubjects(),
             'filters' => $filters, 'needsTestContext' => $needsTestContext,
-            'report' => $needsTestContext ? null : $service->report($filters),
-            'sessions' => TeacherAssignment::distinct()->pluck('session')->push($filters['session'])->filter()->unique()->sortDesc()->values(),
+            'report' => $needsTestContext ? null : $service->report($filters, $allowedClassIds),
+            'sessions' => TeacherAssignment::when($allowedClassIds !== null, fn ($query) => $query->whereIn('class_id', $allowedClassIds))
+                ->distinct()->pluck('session')->push($filters['session'])->filter()->unique()->sortDesc()->values(),
             'examTypes' => ExamType::options(),
-            'classes' => \App\Models\SchoolClass::orderBy('name')->orderBy('section')->get(),
+            'classes' => $classes,
         ]);
     }
 }
