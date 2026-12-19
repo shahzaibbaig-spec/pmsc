@@ -25,7 +25,7 @@ class ResultService
         private readonly AssessmentMarkingModeService $markingModeService
     ) {}
 
-    public function generateStudentResult(int $studentId, string $session, string $examType, ?string $examLabel = null): array
+    public function generateStudentResult(int $studentId, string $session, string $examType, ?string $examLabel = null, ?int $classId = null): array
     {
         $student = Student::query()
             ->with('classRoom:id,name,section')
@@ -43,9 +43,10 @@ class ResultService
             ])
             ->where('student_id', $studentId)
             ->where('session', $session)
-            ->whereHas('exam', function ($query) use ($examType, $session, $examLabel): void {
+            ->whereHas('exam', function ($query) use ($examType, $session, $examLabel, $classId): void {
                 $query->where('exam_type', $examType)
                     ->where('session', $session)
+                    ->when($classId !== null, fn ($builder) => $builder->where('class_id', $classId))
                     ->when(
                         $examLabel !== null && trim($examLabel) !== '',
                         fn ($builder) => $builder->where('exam_label', trim($examLabel))
@@ -189,7 +190,7 @@ class ResultService
         $cards = [];
         foreach ($students as $student) {
             try {
-                $cards[] = $this->generateStudentResult((int) $student->id, $session, $examType, $resolvedExamLabel !== '' ? $resolvedExamLabel : null);
+                $cards[] = $this->generateStudentResult((int) $student->id, $session, $examType, $resolvedExamLabel !== '' ? $resolvedExamLabel : null, $classId);
             } catch (RuntimeException) {
                 // Skip students without marks for selected session/exam.
             }
@@ -382,28 +383,7 @@ class ResultService
 
     private function studentRosterForClassSession(int $classId, string $session): Collection
     {
-        $studentIds = StudentClassHistory::query()
-            ->where('class_id', $classId)
-            ->where('session', $session)
-            ->pluck('student_id')
-            ->map(fn ($id): int => (int) $id)
-            ->unique()
-            ->values();
-
-        if ($studentIds->isNotEmpty()) {
-            return Student::query()
-                ->whereIn('id', $studentIds)
-                ->orderBy('name')
-                ->orderBy('student_id')
-                ->get(['id', 'student_id', 'name']);
-        }
-
-        return Student::query()
-            ->where('class_id', $classId)
-            ->where('status', 'active')
-            ->orderBy('name')
-            ->orderBy('student_id')
-            ->get(['id', 'student_id', 'name']);
+        return app(\App\Services\ResultRosterService::class)->students($classId, $session);
     }
 
     private function examTypeLabel(string $examType): string

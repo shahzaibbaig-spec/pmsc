@@ -846,6 +846,12 @@ Route::middleware(['auth', 'force-password-change'])->group(function () {
         ->middleware(['role:Admin|Principal', 'permission:generate_results'])
         ->name('principal.results.gazette');
 
+    Route::get('/teacher/results/cards', [\App\Http\Controllers\Teacher\ClassResultCardController::class, 'index'])
+        ->middleware('role:Teacher')->name('teacher.results.cards');
+
+    Route::get('/teacher/results/cards/pdf', [\App\Http\Controllers\Teacher\ClassResultCardController::class, 'pdf'])
+        ->middleware('role:Teacher')->name('teacher.results.cards.pdf');
+
     Route::get('/teacher/results/tabulation', [ResultSheetController::class, 'tabulation'])
         ->middleware('role:Teacher')
         ->name('teacher.results.tabulation');

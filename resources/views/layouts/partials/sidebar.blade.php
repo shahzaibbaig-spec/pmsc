@@ -347,6 +347,7 @@
         if ($sidebarUser?->hasRole('Teacher')) {
             $menuItems[] = ['route' => 'teacher.results.class-tests', 'label' => 'My Class Test Sheets'];
             $menuItems[] = ['route' => 'teacher.results.tabulation', 'label' => 'My Class Tabulation'];
+            $menuItems[] = ['route' => 'teacher.results.cards', 'label' => 'My Class Result Cards'];
             $menuItems[] = ['route' => 'teacher.results.completion', 'label' => 'My Class Result Completion'];
         }
         if ($sidebarUser?->can('enter_marks')) {
